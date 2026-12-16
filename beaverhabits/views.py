@@ -53,6 +53,16 @@ def dummy_habit_list(days: list[datetime.date]):
     return DictHabitList({"habits": items})
 
 
+def default_habit_list() -> DictHabitList:
+    """Starter habits for the permanent local user: no fake history, just names."""
+    items = [
+        {"id": generate_short_hash(name), "name": name, "records": []}
+        for name in settings.LOCAL_START_HABITS
+        if name.strip()
+    ]
+    return DictHabitList({"habits": items})
+
+
 def get_session_habit_list() -> HabitList | None:
     return session_storage.get_user_habit_list()
 
@@ -79,6 +89,35 @@ def get_or_create_session_habit_list(days: list[datetime.date]) -> HabitList:
     if habit_list is None:
         raise Exception("Panic! Failed to load habit list")
     return habit_list
+
+
+async def get_or_create_local_user(email: str | None = None) -> User:
+    """Return the single permanent local user, creating it on first run.
+
+    Local installs have no login: the same account is reused on every request.
+    Once created, its data (habits, records) is stored in the database and
+    survives restarts.
+    """
+    email = email or settings.local_email()
+    user = await user_get_by_email(email)
+    if user is None:
+        logger.info(f"Creating local user {email}...")
+        try:
+            user = await user_create(email=email, password="")
+        except Exception:
+            # Concurrent first requests may race on the same email.
+            user = await user_get_by_email(email)
+            if user is None:
+                raise
+    # Self-heal installs created before starter habits: fill an empty list once.
+    try:
+        habit_list = await user_storage.get_user_habit_list(user)
+    except Exception:
+        habit_list = None
+    if habit_list is None:
+        await get_or_create_user_habit_list(user, default_habit_list())
+        logger.info(f"Local user {email} initialized with starter habits")
+    return user
 
 
 async def get_user_habit_list(user: User) -> HabitList:
@@ -161,10 +200,11 @@ async def validate_max_user_count():
 
 
 async def login_user(user: User) -> None:
-    token = await user_create_token(user)
-    if token is not None:
-        app.storage.user.update({"auth_token": token})
-        logger.info(f"User {user.email} logged in successfully, token: {token[:4]}***")
+    if not settings.LOCAL_MODE:
+        token = await user_create_token(user)
+        if token is not None:
+            app.storage.user.update({"auth_token": token})
+            logger.info(f"User {user.email} logged in successfully, token: {token[:4]}***")
 
     await cache_user_configs(user)
 
@@ -181,6 +221,9 @@ async def register_user(email: str, password: str = "") -> User:
 
 
 async def is_gui_authenticated() -> bool:
+    if settings.LOCAL_MODE:
+        return True
+
     if settings.is_trusted_env():
         return True
 

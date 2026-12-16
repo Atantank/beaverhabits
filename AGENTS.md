@@ -16,12 +16,12 @@
 # зависимости (Python 3.14, .venv уже есть)
 uv sync --group dev
 
-# запуск сервера
+# запуск сервера (обычный режим, с логином)
 uv run uvicorn beaverhabits.main:app --host 127.0.0.1 --port 9001
 
-# запуск без логина (локально)
-$env:TRUSTED_LOCAL_EMAIL = "local@example.com"
-uv run uvicorn beaverhabits.main:app --host 127.0.0.1 --port 9001
+# локальный однопользовательский режим без логина + доступ по LAN
+$env:LOCAL_MODE = "true"
+uv run uvicorn beaverhabits.main:app --host 0.0.0.0 --port 9001
 
 # тесты — критерий готовности любой правки
 $env:DATABASE_URL = "sqlite+aiosqlite:///:memory:"
@@ -30,11 +30,12 @@ uv run --group dev pytest -q
 ```
 
 Проверка после запуска: `GET /health` → 200, `GET /`, `/gui`, `/demo` → 200.
+Проще всего запускать через `run.bat` / `run.ps1` (включают локальный режим и `0.0.0.0`).
 
 ## Где что лежит
 
 - `beaverhabits/` — приложение: `main.py` (FastAPI-приложение), `configs.py` (все настройки через env), `routes/`, `frontend/`, `storage/`, `plan/`.
-- `tests/` — pytest (68 тестов, `pytest.ini` → asyncio auto).
+- `tests/` — pytest (72 теста, `pytest.ini` → asyncio auto).
 - `statics/` — статика UI (`libs/`, `pwa/`, `images/`).
 - `docker/`, `start.sh` — инфраструктура запуска; деплой в личном форке не используется.
 - `README.md` — краткое описание и запуск.
@@ -79,6 +80,7 @@ git merge upstream/main   # в отдельной ветке/сессии, ко�
   - `ENABLE_PLAN=true` тянет `paddle_billing` из группы `fly` и без неё падает на импорте; по умолчанию `ENABLE_PLAN=False`.
   - Страницы `/privacy`, `/terms`, `/pricing` существуют только при `ENABLE_PLAN=true`.
   - `HABITS_STORAGE=USER_DISK` пишет данные в `.user/` (ignored); для тестов используется in-memory DB.
+  - Локальный режим (`LOCAL_MODE=true`): один постоянный пользователь `local@example.com` (`LOCAL_USER_EMAIL`), `/login` и `/register` редиректят на главную, auth-API не регистрируется, меню без Logout. Стартовые привычки `LOCAL_START_HABITS` (по умолчанию `гимнастика`, `нарзан`). В тестах `LOCAL_MODE=False` (обычные auth-тесты должны работать). Данные в `.user/habits.db`.
 
 ### Папка проекта
 

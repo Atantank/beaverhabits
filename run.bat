@@ -10,7 +10,6 @@ rem   run.bat stop     -> stop the running server
 cd /d "%~dp0"
 
 set "PORT=9001"
-set "EMAIL=local@example.com"
 
 if /i "%~1"=="stop" goto :stop
 
@@ -23,16 +22,18 @@ if /i "%~1"=="dev" set "RELOAD=--reload"
 rem Create local data dir if missing
 if not exist ".user" mkdir ".user"
 
-set "TRUSTED_LOCAL_EMAIL=%EMAIL%"
+rem Single-user local mode: no login, data persists in .user\habits.db
+set "LOCAL_MODE=true"
 
 echo Starting Beaver Habit Tracker on http://127.0.0.1:%PORT% ...
+echo LAN access: http://YOUR-IP:%PORT% (find it with ipconfig)
 echo Press Ctrl+C to stop.
 echo.
 
 rem Open the browser after a short delay (server needs a few seconds)
 start "" /min cmd /c "timeout /t 6 /nobreak >nul & start http://127.0.0.1:%PORT%/"
 
-uv run uvicorn beaverhabits.main:app --host 127.0.0.1 --port %PORT% %RELOAD%
+uv run uvicorn beaverhabits.main:app --host 0.0.0.0 --port %PORT% %RELOAD%
 goto :eof
 
 :stop

@@ -1,4 +1,5 @@
 import datetime
+from pathlib import Path
 from typing import AsyncGenerator
 from uuid import UUID
 
@@ -115,7 +116,21 @@ engine = create_async_engine(
 async_session_maker = async_sessionmaker(engine, expire_on_commit=False)
 
 
+def _ensure_sqlite_dir() -> None:
+    """SQLite won't create the parent folder of a file database on its own."""
+    url = settings.DATABASE_URL
+    prefix = "sqlite+aiosqlite:///"
+    path = url[len(prefix) :] if url.startswith(prefix) else ""
+    if not path:
+        # e.g. sqlite+aiosqlite:////abs/path/habits.db or sqlite:// (memory)
+        back = url.split("://", 1)[-1]
+        path = "/" + back.lstrip("/") if back.startswith("/") else ""
+    if path and path != ":memory:" and not path.endswith(":memory:"):
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
+
+
 async def create_db_and_tables():
+    _ensure_sqlite_dir()
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
 

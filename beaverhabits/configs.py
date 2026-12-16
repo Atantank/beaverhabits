@@ -12,6 +12,10 @@ dotenv.load_dotenv()
 
 USER_DATA_FOLDER = ".user"
 
+# Single-user local mode: no login, one permanent local account.
+DEFAULT_LOCAL_EMAIL = "local@example.com"
+DEFAULT_START_HABITS = ("гимнастика", "нарзан")
+
 
 class StorageType(Enum):
     SESSION = "SESSION"
@@ -68,6 +72,11 @@ class Settings(BaseSettings):
     # Auth
     TRUSTED_EMAIL_HEADER: str = ""
     TRUSTED_LOCAL_EMAIL: str = ""
+    # Single-user local install: always use the same local account, no login page.
+    # Enabled by the run scripts (run.bat / run.ps1); tests keep auth routes.
+    LOCAL_MODE: bool = False
+    LOCAL_USER_EMAIL: str = DEFAULT_LOCAL_EMAIL
+    LOCAL_START_HABITS: list[str] = list(DEFAULT_START_HABITS)
     RESET_PASSWORD_TOKEN_SECRET: str = ""
     RESET_PASSWORD_TOKEN_LIFETIME_SECONDS: int = 60 * 60  # 1 hour
     REQUIRE_ADMIN_FOR_REGISTRATION: bool = False  # Require admin auth to register users
@@ -114,6 +123,10 @@ class Settings(BaseSettings):
 
     def is_trusted_env(self):
         return self.TRUSTED_LOCAL_EMAIL
+
+    def local_email(self) -> str:
+        """Email of the permanent local account (single-user mode)."""
+        return self.LOCAL_USER_EMAIL or self.TRUSTED_LOCAL_EMAIL or DEFAULT_LOCAL_EMAIL
 
     @field_validator("TIME_ZONE")
     @classmethod

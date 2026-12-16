@@ -229,7 +229,7 @@ async def gui_chip_sets(user: User = Depends(current_active_user)) -> None:
 
 @ui.page("/login", title="Sign In - Beaver Habit Tracker")
 async def login_page(client: Client) -> Optional[RedirectResponse]:
-    if await views.is_gui_authenticated():
+    if settings.LOCAL_MODE or await views.is_gui_authenticated():
         return RedirectResponse(GUI_ROOT_PATH)
 
     custom_headers(
@@ -277,6 +277,9 @@ async def login_page(client: Client) -> Optional[RedirectResponse]:
 
 @ui.page("/register", title="Sign Up - Beaver Habit Tracker")
 async def register_page():
+    if settings.LOCAL_MODE:
+        return RedirectResponse(GUI_ROOT_PATH)
+
     if await views.is_gui_authenticated():
         return RedirectResponse(GUI_ROOT_PATH)
 
@@ -392,7 +395,7 @@ def init_gui_routes(fastapi_app: FastAPI):
             )
 
         response = await call_next(request)
-        if response.status_code == 401:
+        if response.status_code == 401 and not settings.LOCAL_MODE:
             # root_path = request.scope["root_path"]
             # app.storage.user["referrer_path"] = request.url.path.removeprefix(root_path)
             return RedirectResponse("/login")

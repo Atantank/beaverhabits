@@ -13,11 +13,20 @@ uv run uvicorn beaverhabits.main:app --port 9001
 
 Открыть http://127.0.0.1:9001
 
-Для локального запуска без логина:
+### Локальный режим (один пользователь, без логина)
 
 ```sh
-TRUSTED_LOCAL_EMAIL=you@example.com uv run uvicorn beaverhabits.main:app --port 9001
+LOCAL_MODE=true uv run uvicorn beaverhabits.main:app --host 0.0.0.0 --port 9001
 ```
+
+- `LOCAL_MODE=true` — вход не нужен: всегда один постоянный пользователь
+  `local@example.com` (меняется через `LOCAL_USER_EMAIL`), страницы `/login`
+  и `/register` редиректят на главную, auth-API отключён.
+- Данные хранятся в `.user/habits.db` (SQLite через `DATABASE_URL` по
+  умолчанию) и сохраняются между запусками/браузерами.
+- Стартовые привычки при первом запуске: `гимнастика`, `нарзан`
+  (меняются через `LOCAL_START_HABITS`, формат JSON-массива).
+- `--host 0.0.0.0` — доступ по локальной сети с других устройств.
 
 ### Быстрый запуск (Windows)
 
@@ -30,7 +39,9 @@ run.bat stop       остановить сервер
 ```
 
 То же из PowerShell: `.\run.ps1`, `.\run.ps1 dev`, `.\run.ps1 stop`.
-Скрипты сами подставляют `TRUSTED_LOCAL_EMAIL=local@example.com` (вход без логина).
+Скрипты включают `LOCAL_MODE=true` (вход без логина, данные в `.user\habits.db`)
+и слушают `0.0.0.0:9001`, чтобы приложение было доступно по локальной сети:
+`run.ps1` печатает LAN-адреса, для `run.bat` посмотрите `ipconfig`.
 
 ## Структура
 

@@ -151,8 +151,10 @@ def menu_component():
         menu_icon_item("Help", show_help_dialog)
         separator()
 
-        # Login & Logout
-        menu_icon_item("Logout", lambda: user_logout() and ui.navigate.to("/login"))
+        # Login & Logout (local single-user mode has no account to log out of)
+        if not settings.LOCAL_MODE:
+            separator()
+            menu_icon_item("Logout", lambda: user_logout() and ui.navigate.to("/login"))
 
 
 @contextmanager

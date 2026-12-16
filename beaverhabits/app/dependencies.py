@@ -36,6 +36,8 @@ def get_trusted_header_email(request: Request) -> Optional[str]:
 
 
 def get_trusted_local_email() -> Optional[str]:
+    if settings.LOCAL_MODE:
+        return settings.local_email()
     return settings.TRUSTED_LOCAL_EMAIL
 
 
@@ -52,6 +54,10 @@ async def current_active_user(
                 status_code=HTTP_401_UNAUTHORIZED,
                 detail=f"Trusted email user not found: {trusted_header_email}",
             )
+
+    if settings.LOCAL_MODE:
+        logger.info(f"Local mode user: {trusted_local_email}")
+        return await views.get_or_create_local_user(trusted_local_email)
 
     if trusted_local_email:
         logger.info(f"Trusted local email: {trusted_local_email}")

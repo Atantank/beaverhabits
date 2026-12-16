@@ -8,6 +8,10 @@ from .users import auth_backend, fastapi_users
 
 
 def init_auth_routes(app: FastAPI) -> None:
+    if settings.LOCAL_MODE:
+        # Single-user local install: no login / registration endpoints at all.
+        return
+
     app.include_router(
         fastapi_users.get_auth_router(auth_backend), prefix="/auth", tags=["auth"]
     )
