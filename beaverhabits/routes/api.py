@@ -14,8 +14,6 @@ from loguru import logger
 from pydantic import BaseModel
 
 from beaverhabits import views
-from beaverhabits.app.db import User
-from beaverhabits.app.dependencies import current_active_user
 from beaverhabits.core.completions import CStatus, get_habit_date_completion
 from beaverhabits.events import HabitListChanged, publish
 from beaverhabits.realtime import manager
@@ -24,7 +22,6 @@ from beaverhabits.storage.storage import (
     HabitFrequency,
     HabitList,
     HabitListBuilder,
-    HabitListNotFoundError,
     HabitStatus,
     habits_in_group_order,
 )
@@ -32,11 +29,8 @@ from beaverhabits.storage.storage import (
 api_router = APIRouter()
 
 
-async def current_habit_list(user: User = Depends(current_active_user)) -> HabitList:
-    habit_list = await views.get_user_habit_list(user)
-    if not habit_list:
-        raise HTTPException(status_code=404, detail="No habits found")
-    return habit_list
+async def current_habit_list() -> HabitList:
+    return await views.get_or_create_habit_list()
 
 
 class HabitListMeta(BaseModel):
@@ -74,16 +68,11 @@ class CreateHabit(BaseModel):
 
 
 @api_router.post("/habits", tags=["habits"])
-async def post_habits(
-    habit: CreateHabit,
-    user: User = Depends(current_active_user),
-):
-    habit_list = await views.get_or_create_user_habit_list(
-        user, views.dummy_empty_habit_list()
-    )
+async def post_habits(habit: CreateHabit):
+    habit_list = await views.get_or_create_habit_list(views.dummy_empty_habit_list())
 
     id = await habit_list.add(habit.name)
-    logger.info(f"Created new habit {id} for user {user.email}")
+    logger.info(f"Created new habit {id}")
 
     return {"id": id, "name": habit.name}
 
@@ -131,20 +120,17 @@ def _habit_list_export_data(habit_list: HabitList) -> dict:
 
 
 @api_router.get("/habits/export", tags=["habits"])
-async def export_habit_list(user: User = Depends(current_active_user)):
+async def export_habit_list():
     try:
-        habit_list = await views.user_storage.get_user_habit_list(user)
-    except HabitListNotFoundError:
+        habit_list = await views.get_habit_list()
+    except HTTPException:
         return {"habits": []}
     return _habit_list_export_data(habit_list)
 
 
 @api_router.get("/habits/{habit_id}", tags=["habits"])
-async def get_habit_detail(
-    habit_id: str,
-    user: User = Depends(current_active_user),
-):
-    habit = await views.get_user_habit(user, habit_id)
+async def get_habit_detail(habit_id: str):
+    habit = await views.get_habit(habit_id)
     return format_json_response(habit)
 
 
@@ -165,9 +151,8 @@ class UpdateHabit(BaseModel):
 async def put_habit(
     habit_id: str,
     habit: UpdateHabit,
-    user: User = Depends(current_active_user),
 ):
-    existing_habit = await views.get_user_habit(user, habit_id)
+    existing_habit = await views.get_habit(habit_id)
     if habit.name is not None:
         existing_habit.name = habit.name
     if habit.star is not None:
@@ -187,12 +172,9 @@ async def put_habit(
 
 
 @api_router.delete("/habits/{habit_id}", tags=["habits"])
-async def delete_habit(
-    habit_id: str,
-    user: User = Depends(current_active_user),
-):
-    habit = await views.get_user_habit(user, habit_id)
-    await views.remove_user_habit(user, habit)
+async def delete_habit(habit_id: str):
+    habit = await views.get_habit(habit_id)
+    await views.remove_habit(habit)
     return format_json_response(habit)
 
 
@@ -205,7 +187,6 @@ async def get_habit_completions(
     date_end: str | None = None,
     limit: int | None = 10,
     sort="asc",
-    user: User = Depends(current_active_user),
 ):
     # Parse date range
     start, end = datetime.date.min, datetime.date.max
@@ -234,7 +215,7 @@ async def get_habit_completions(
             except KeyError:
                 raise HTTPException(status_code=400, detail=f"Invalid status: {s}")
 
-    habit = await views.get_user_habit(user, habit_id)
+    habit = await views.get_habit(habit_id)
     status_map = get_habit_date_completion(habit, start, end)
     ticked_days = [
         day
@@ -263,14 +244,13 @@ class Tick(BaseModel):
 async def put_habit_completions(
     habit_id: str,
     tick: Tick,
-    user: User = Depends(current_active_user),
 ):
     try:
         day = datetime.datetime.strptime(tick.date, tick.date_fmt.strip()).date()
     except ValueError:
         raise HTTPException(status_code=400, detail="Invalid date format")
 
-    habit = await views.get_user_habit(user, habit_id)
+    habit = await views.get_habit(habit_id)
     text = "" if "text" in tick.model_fields_set and tick.text is None else tick.text
     await habit.tick(day, tick.done, text)
     return {"day": day.strftime(tick.date_fmt), "done": tick.done}
@@ -304,9 +284,9 @@ def _websocket_tick_text(message: dict) -> str | None:
     return "" if "text" in message and text is None else text
 
 
-async def _apply_push_habit_list(user: User, msg: dict) -> None:
+async def _apply_push_habit_list(msg: dict) -> None:
     """Merge incoming habit metadata into the stored list, preserving all records."""
-    habit_list = await views.get_user_habit_list(user)
+    habit_list = await views.get_or_create_habit_list()
     if habit_list is None:
         return
 
@@ -361,9 +341,7 @@ async def _apply_push_habit_list(user: User, msg: dict) -> None:
 
 @api_router.websocket("/sync/ws")
 async def sync_ws(websocket: WebSocket):
-    user = await views.get_or_create_local_user()
-    user_id = str(user.id)
-    await manager.connect(user_id, websocket)
+    await manager.connect(websocket)
     try:
         while True:
             msg = await websocket.receive_json()
@@ -371,13 +349,13 @@ async def sync_ws(websocket: WebSocket):
 
             if msg_type == "push_tick":
                 logger.info(
-                    f"[ws] received push_tick user={user_id} "
+                    f"[ws] received push_tick "
                     f"request={msg.get('request_id')} habit={msg.get('habit_id')} "
                     f"day={msg.get('day')}"
                 )
                 try:
                     day = datetime.datetime.strptime(msg["day"], "%Y-%m-%d").date()
-                    habit = await views.get_user_habit(user, msg["habit_id"])
+                    habit = await views.get_habit(msg["habit_id"])
                     text = _websocket_tick_text(msg)
                     record = await habit.tick(day, bool(msg.get("done", False)), text)
                     await websocket.send_json(
@@ -388,16 +366,16 @@ async def sync_ws(websocket: WebSocket):
                         }
                     )
                 except Exception as e:
-                    logger.warning(f"[ws] failed to tick habit for {user.email}: {e}")
+                    logger.warning(f"[ws] failed to tick habit: {e}")
 
             elif msg_type == "push_habit_list":
                 logger.info(
-                    f"[ws] received push_habit_list user={user_id} "
+                    f"[ws] received push_habit_list "
                     f"request={msg.get('request_id')} "
                     f"habits={len(msg.get('habits', []))}"
                 )
                 try:
-                    await _apply_push_habit_list(user, msg)
+                    await _apply_push_habit_list(msg)
                     timestamp = int(
                         datetime.datetime.now(datetime.timezone.utc).timestamp() * 1000
                     )
@@ -411,16 +389,14 @@ async def sync_ws(websocket: WebSocket):
                     payload = {
                         k: v for k, v in msg.items() if k not in ("type", "request_id")
                     }
-                    publish(HabitListChanged(user_id=user_id, payload=payload))
+                    publish(HabitListChanged(payload=payload))
                 except Exception as e:
-                    logger.warning(
-                        f"[ws] failed to apply habit list for {user.email}: {e}"
-                    )
+                    logger.warning(f"[ws] failed to apply habit list: {e}")
 
     except WebSocketDisconnect:
         pass
     finally:
-        manager.disconnect(user_id, websocket)
+        manager.disconnect(websocket)
 
 
 def init_api_routes(app: FastAPI) -> None:

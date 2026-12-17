@@ -5,20 +5,21 @@ import re
 from dataclasses import dataclass
 
 from fastapi import HTTPException
-from nicegui import app, ui
+from nicegui import ui
 
-from beaverhabits.app import crud
-from beaverhabits.app.crud import create_local_user, get_user_by_email
-from beaverhabits.app.db import User
 from beaverhabits.configs import settings
 from beaverhabits.core.backup import backup_to_telegram
 from beaverhabits.logger import logger
-from beaverhabits.storage import get_user_dict_storage, session_storage
+from beaverhabits.storage import local_storage, session_storage
 from beaverhabits.storage.dict import DAY_MASK, DictHabitList
-from beaverhabits.storage.storage import Habit, HabitList, HabitListBuilder, HabitStatus
+from beaverhabits.storage.storage import (
+    Habit,
+    HabitList,
+    HabitListBuilder,
+    HabitListNotFoundError,
+    HabitStatus,
+)
 from beaverhabits.utils import generate_short_hash
-
-user_storage = get_user_dict_storage()
 
 
 def dummy_empty_habit_list() -> DictHabitList:
@@ -41,7 +42,7 @@ def dummy_habit_list(days: list[datetime.date]):
 
 
 def default_habit_list() -> DictHabitList:
-    """Starter habits for the permanent local user: no fake history, just names."""
+    """Starter habits for a fresh install: no fake history, just names."""
     items = [
         {"id": generate_short_hash(name), "name": name, "records": []}
         for name in settings.LOCAL_START_HABITS
@@ -51,7 +52,7 @@ def default_habit_list() -> DictHabitList:
 
 
 def get_session_habit_list() -> HabitList | None:
-    return session_storage.get_user_habit_list()
+    return session_storage.get_habit_list()
 
 
 async def get_session_habit(habit_id: str) -> Habit | None:
@@ -70,7 +71,7 @@ def get_or_create_session_habit_list(days: list[datetime.date]) -> HabitList:
     if (habit_list := get_session_habit_list()) is not None:
         return habit_list
 
-    session_storage.save_user_habit_list(dummy_habit_list(days))
+    session_storage.save_habit_list(dummy_habit_list(days))
 
     habit_list = get_session_habit_list()
     if habit_list is None:
@@ -78,46 +79,29 @@ def get_or_create_session_habit_list(days: list[datetime.date]) -> HabitList:
     return habit_list
 
 
-async def get_or_create_local_user(email: str | None = None) -> User:
-    """Return the single permanent local user, creating it on first run.
-
-    The app is single-user: the same local user is reused on every request.
-    Once created, its data (habits, records) survives restarts.
-    """
-    email = email or settings.local_email()
-    user = await get_user_by_email(email)
-    if user is None:
-        logger.info(f"Creating local user {email}...")
-        try:
-            user = await create_local_user(email=email)
-        except Exception:
-            # Concurrent first requests may race on the same email.
-            user = await get_user_by_email(email)
-            if user is None:
-                raise
-    # Self-heal installs created before starter habits: fill an empty list once.
+async def get_habit_list() -> HabitList:
     try:
-        habit_list = await user_storage.get_user_habit_list(user)
-    except Exception:
-        habit_list = None
-    if habit_list is None:
-        await get_or_create_user_habit_list(user, default_habit_list())
-        logger.info(f"Local user {email} initialized with starter habits")
-    return user
-
-
-async def get_user_habit_list(user: User) -> HabitList:
-    try:
-        return await user_storage.get_user_habit_list(user)
+        return await local_storage.get_habit_list()
     except Exception:
         raise HTTPException(
             status_code=404,
-            detail="The habit list data may be broken or missing, please contact the administrator.",
+            detail="The habit list data may be broken or missing.",
         )
 
 
-async def get_user_habit(user: User, habit_id: str) -> Habit:
-    habit_list = await get_user_habit_list(user)
+async def get_or_create_habit_list(habit_list: HabitList | None = None) -> HabitList:
+    try:
+        return await local_storage.get_habit_list()
+    except HabitListNotFoundError:
+        logger.info("Creating starter habit list")
+        await local_storage.init_habit_list(
+            habit_list if habit_list is not None else default_habit_list()
+        )
+        return await local_storage.get_habit_list()
+
+
+async def get_habit(habit_id: str) -> Habit:
+    habit_list = await get_or_create_habit_list()
 
     habit = await habit_list.get_habit_by(habit_id)
     if habit is None:
@@ -126,24 +110,12 @@ async def get_user_habit(user: User, habit_id: str) -> Habit:
     return habit
 
 
-async def remove_user_habit(user: User, habit: Habit) -> None:
-    habit_list = await get_user_habit_list(user)
+async def remove_habit(habit: Habit) -> None:
+    habit_list = await get_or_create_habit_list()
     await habit_list.remove(habit)
 
 
-async def get_or_create_user_habit_list(user: User, habit_list: HabitList) -> HabitList:
-    try:
-        return await get_user_habit_list(user)
-    except HTTPException:
-        logger.warning(f"Failed to load habit list for user {user.email}")
-
-    logger.info(f"Creating dummy habit list for user {user.email}")
-    await user_storage.init_user_habit_list(user, habit_list)
-
-    return await get_user_habit_list(user)
-
-
-async def export_user_habit_list(habit_list: HabitList, user_identify: str) -> bool:
+async def export_habit_list(habit_list: HabitList) -> bool:
     habits = HabitListBuilder(habit_list).status(HabitStatus.ACTIVE).build()
 
     # json to binary
@@ -152,7 +124,6 @@ async def export_user_habit_list(habit_list: HabitList, user_identify: str) -> b
         return False
 
     export_d = {
-        "user_email": user_identify,
         "exported_at": now.strftime("%Y-%m-%d %H:%M:%S"),
         "habits": [habit.to_dict() for habit in habits],
     }
@@ -162,17 +133,17 @@ async def export_user_habit_list(habit_list: HabitList, user_identify: str) -> b
     return True
 
 
-async def backup_local_habit_list():
-    user = await get_or_create_local_user()
-    logger.info(f"Backing up habit list for local user {user.email}...")
-    habit_list = await get_user_habit_list(user)
-    if habit_list is None:
-        logger.warning("Failed to load local habit list for backup")
+async def backup_habit_list():
+    logger.info("Backing up habit list...")
+    try:
+        habit_list = await local_storage.get_habit_list()
+    except HabitListNotFoundError:
+        logger.warning("No habit list found for backup")
         return
 
     backup = habit_list.backup
     if not backup.telegram_bot_token or not backup.telegram_chat_id:
-        logger.warning("Local user has no backup settings")
+        logger.warning("No backup settings configured")
         return
 
     try:
@@ -180,21 +151,21 @@ async def backup_local_habit_list():
             backup.telegram_bot_token, backup.telegram_chat_id, habit_list
         )
     except Exception as e:
-        logger.error(f"Failed to backup local habit list: {e}")
+        logger.error(f"Failed to backup habit list: {e}")
     else:
-        logger.info("Successfully backed up local habit list")
+        logger.info("Successfully backed up habit list")
 
 
 @dataclass
-class UserConfigs:
+class AppConfigs:
     custom_css: str | None = None
     default_chips: list[str] | None = None
     default_chips_mapping: dict[str, str] | None = None
 
 
-async def get_user_configs(user: User) -> UserConfigs:
-    configs = await crud.get_user_configs(user) or {}
-    return UserConfigs(
+def get_configs() -> AppConfigs:
+    configs = local_storage.get_configs()
+    return AppConfigs(
         custom_css=configs.get("css", None),
         default_chips=configs.get("default_chips", None),
         default_chips_mapping=configs.get("default_chips_mapping", None),
@@ -206,71 +177,36 @@ def sanitize_css(css: str) -> str:
     return re.sub(r"<[^>]*>", "", css)
 
 
-async def update_custom_css(user: User, css: str) -> None:
+async def update_custom_css(css: str) -> None:
     css = sanitize_css(css)
-    app.storage.user["custom_css"] = css
-
-    await crud.update_user_configs(
-        user,
-        {
-            "css": css,
-        },
-    )
+    await local_storage.update_configs({"css": css})
 
 
 def get_default_chips() -> list[str]:
-    return app.storage.user.get(
-        "default_chips", settings.DEFAULT_COMPLETION_STATUS_LIST
-    )
+    chips = local_storage.get_configs().get("default_chips")
+    return chips if chips is not None else settings.DEFAULT_COMPLETION_STATUS_LIST
 
 
 def get_default_chips_mapping() -> dict[str, str]:
-    return app.storage.user.get("default_chips_mapping", {})
+    return local_storage.get_configs().get("default_chips_mapping") or {}
 
 
-async def update_default_chips(
-    user: User | None, chips: list[str], mapping: dict[str, str]
-) -> None:
-    app.storage.user["default_chips"] = chips
-    app.storage.user["default_chips_mapping"] = mapping
-
-    if user:
-        await crud.update_user_configs(
-            user,
-            {
-                "default_chips": chips,
-                "default_chips_mapping": mapping,
-            },
-        )
+async def update_default_chips(chips: list[str], mapping: dict[str, str]) -> None:
+    await local_storage.update_configs(
+        {
+            "default_chips": chips,
+            "default_chips_mapping": mapping,
+        }
+    )
 
 
 def apply_theme_style() -> None:
     try:
-        custom_css = app.storage.user.get("custom_css", "")
+        custom_css = local_storage.get_configs().get("css", "")
     except Exception as e:
         logger.error(f"Failed to get custom CSS: {e}")
         return None
 
     if custom_css:
         ui.add_head_html(f"<style>{sanitize_css(custom_css)}</style>")
-        logger.info(f"Applied custom CSS...")
-
-
-async def set_user_cookies(user: User) -> None:
-    """Set user-related cookies for cross-app usage via JavaScript."""
-    if settings.ENABLE_PLAN is False:
-        return
-
-    async def set_cookies_task():
-        # Set email cookie (add more properties as needed)
-        ui.run_javascript(
-            f'document.cookie = "email={user.email}; path=/; SameSite=Lax";'
-        )
-
-        customer = await crud.get_user_identity(user.email)
-        is_pro = customer.activated if customer else False
-        ui.run_javascript(
-            f'document.cookie = "is_pro={str(is_pro).lower()}; path=/; SameSite=Lax";'
-        )
-
-    ui.timer(0.1, set_cookies_task, once=True)
+        logger.info("Applied custom CSS...")

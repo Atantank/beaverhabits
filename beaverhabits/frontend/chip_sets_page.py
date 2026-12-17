@@ -1,9 +1,6 @@
-from typing import Optional
-
 from nicegui import ui
 
 from beaverhabits import views
-from beaverhabits.app.db import User
 from beaverhabits.frontend.layout import layout
 
 
@@ -23,7 +20,7 @@ def _chips_to_mapping(chips: list[str]) -> dict[str, str]:
     return mapping
 
 
-async def chip_sets_page(user: Optional[User] = None):
+async def chip_sets_page():
     current_chips = views.get_default_chips()
     current_mapping = views.get_default_chips_mapping()
 
@@ -63,7 +60,7 @@ async def chip_sets_page(user: Optional[User] = None):
 
             async def save_chips():
                 mapping = _chips_to_mapping(mapping_input.value)
-                await views.update_default_chips(user, chips_input.value, mapping)
+                await views.update_default_chips(chips_input.value, mapping)
                 ui.notify("Saved", color="positive")
 
             ui.button("Save", on_click=save_chips).props("flat dense")

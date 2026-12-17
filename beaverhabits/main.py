@@ -5,7 +5,6 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.responses import Response
 
-from beaverhabits.app.db import create_db_and_tables
 from beaverhabits.configs import settings
 from beaverhabits.logger import logger
 from beaverhabits.routes.api import init_api_routes
@@ -25,9 +24,6 @@ async def lifespan(_: FastAPI):
         loop.set_debug(True)
         loop.slow_callback_duration = 0.01
 
-    # Create new database and tables if they don't exist
-    await create_db_and_tables()
-
     # Start scheduler
     if settings.ENABLE_DAILY_BACKUP:
         loop = asyncio.get_event_loop()
@@ -43,11 +39,9 @@ app = FastAPI(lifespan=lifespan)
 init_metrics_routes(app)
 init_api_routes(app)
 if settings.ENABLE_PLAN:
-    from beaverhabits.plan.paddle import init_paddle_routes
     from beaverhabits.routes.astro import init_astro_routes
 
     init_astro_routes(app)
-    init_paddle_routes(app)
 
 init_gui_routes(app)
 

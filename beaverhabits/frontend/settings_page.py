@@ -1,7 +1,6 @@
 from nicegui import ui
 
 from beaverhabits import views
-from beaverhabits.app.db import User
 from beaverhabits.frontend.layout import layout
 from beaverhabits.utils import set_user_dark_mode
 
@@ -13,11 +12,11 @@ EDIT_ME = """\
 """
 
 
-async def settings_page(user: User):
-    configs = await views.get_user_configs(user)
+async def settings_page():
+    configs = views.get_configs()
 
     async def update_custom_css(e):
-        await views.update_custom_css(user, e.value)
+        await views.update_custom_css(e.value)
         views.apply_theme_style()
 
     def toggle_dark_mode(value: bool):

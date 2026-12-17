@@ -49,7 +49,7 @@ async def fetch_user_timezone() -> None:
         "Intl.DateTimeFormat().resolvedOptions().timeZone"
     )
     app.storage.user[TIME_ZONE_KEY] = timezone
-    logger.info(f"User timezone from browser: {timezone}")
+    logger.info(f"Timezone from browser: {timezone}")
 
 
 async def get_or_create_user_timezone() -> str:
@@ -72,7 +72,7 @@ async def fetch_user_dark_mode() -> None:
     try:
         dark = await ui.run_javascript("Quasar.Dark.isActive")
         app.storage.user[DARK_MODE_KEY] = dark
-        logger.info(f"User dark mode from browser: {dark}")
+        logger.info(f"Dark mode from browser: {dark}")
     except Exception as e:
         logger.error(f"Error fetching user dark mode: {e}")
 
@@ -83,7 +83,7 @@ def set_user_dark_mode(dark: bool) -> None:
 
     try:
         app.storage.user[DARK_MODE_KEY] = dark
-        logger.info(f"User dark mode set to: {dark}")
+        logger.info(f"Dark mode set to: {dark}")
     except Exception as e:
         logger.error(f"Error setting user dark mode: {e}")
 

@@ -221,17 +221,15 @@ class DictHabit(Habit[DictRecord], DictStorage):
         self.cache.refresh()
 
         record = self.ticked_data[day]
-        if user_id := getattr(self.habit_list, "sync_user_id", ""):
-            publish(
-                TickChanged(
-                    user_id=user_id,
-                    habit_id=self.id,
-                    day=day,
-                    done=record.done,
-                    text=record.text or None,
-                    timestamp=record.timestamp,
-                )
+        publish(
+            TickChanged(
+                habit_id=self.id,
+                day=day,
+                done=record.done,
+                text=record.text or None,
+                timestamp=record.timestamp,
             )
+        )
         return record
 
     async def merge(self, other: "DictHabit") -> None:

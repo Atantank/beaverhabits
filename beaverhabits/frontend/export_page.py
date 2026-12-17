@@ -16,7 +16,7 @@ def backup_panel(habit_list: HabitList):
 
 
 def export_panel(habit_list: HabitList):
-    export_json = lambda: views.export_user_habit_list(habit_list, "local")
+    export_json = lambda: views.export_habit_list(habit_list)
 
     ui.label(
         "Export to JSON for a nice way to share and re-import your habits anytime."

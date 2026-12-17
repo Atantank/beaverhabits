@@ -1,34 +1,33 @@
+import asyncio
+import uuid
+from pathlib import Path
 from uuid import UUID
 
-from beaverhabits.app import crud
-from beaverhabits.app.db import User
+from beaverhabits.configs import USER_DATA_FOLDER
 from beaverhabits.storage.storage import ImageObject, ImageStorage
 
 
-class DatabaseImageStorage(ImageStorage):
+class FileImageStorage(ImageStorage):
+    def __init__(self, folder: str | Path | None = None) -> None:
+        base = Path(folder if folder is not None else USER_DATA_FOLDER)
+        self.folder = base / "images"
 
-    async def save(self, byte_data: bytes, user: User | None = None) -> ImageObject:
-        assert user, "User must be provided for saving images"
-        assert byte_data, "Byte data must not be empty"
+    async def save(self, byte_data: bytes) -> ImageObject:
+        if not byte_data:
+            raise ValueError("Byte data must not be empty")
+        image_id = str(uuid.uuid4())
+        self.folder.mkdir(parents=True, exist_ok=True)
+        path = self.folder / image_id
+        await asyncio.to_thread(path.write_bytes, byte_data)
+        return ImageObject(id=image_id, url=f"/assets/{image_id}")
 
-        m = await crud.save_user_image(user, byte_data)
-        return ImageObject(
-            id=str(m.unique_id),
-            url=f"/assets/{m.unique_id}",
-            owner=user.email,
-        )
-
-    async def get(self, uuid: str, user: User | None = None) -> ImageObject | None:
-        assert user, "User must be provided for retrieving images"
-        assert uuid, "UUID must not be empty"
-
-        m = await crud.get_user_image(UUID(uuid), user)
-        if not m:
+    async def get(self, uuid: str) -> ImageObject | None:
+        try:
+            UUID(uuid)
+        except ValueError:
             return None
-
-        return ImageObject(
-            id=str(m.unique_id),
-            url=f"/assets/{m.id}",
-            owner=user.email,
-            blob=m.blob,
-        )
+        path = self.folder / uuid
+        if not path.is_file():
+            return None
+        blob = await asyncio.to_thread(path.read_bytes)
+        return ImageObject(id=uuid, url=f"/assets/{uuid}", blob=blob)

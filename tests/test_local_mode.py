@@ -1,62 +1,68 @@
-"""Tests for the single-user local mode (no login, persistent habits)."""
+"""Tests for the single-user JSON storage (no login, persistent habits)."""
 
-import asyncio
 import datetime
-import uuid
+import json
 
 import pytest
 
 from beaverhabits import views
-from beaverhabits.app.db import create_db_and_tables, engine
 from beaverhabits.configs import settings
-from beaverhabits.storage import user_file
-from beaverhabits.storage.user_file import UserDiskStorage
+from beaverhabits.storage.local import LocalStorage
 
 
 @pytest.fixture
-async def local_user_env(tmp_path, monkeypatch):
-    await create_db_and_tables()
-    monkeypatch.setattr(user_file, "USER_DATA_FOLDER", str(tmp_path))
-    monkeypatch.setattr(views, "user_storage", UserDiskStorage())
-    monkeypatch.setattr(
-        settings, "LOCAL_USER_EMAIL", f"local_{uuid.uuid4().hex}@test.com"
-    )
+def local_storage_env(tmp_path, monkeypatch):
+    storage = LocalStorage(tmp_path)
+    monkeypatch.setattr(views, "local_storage", storage)
     monkeypatch.setattr(settings, "LOCAL_START_HABITS", ["гимнастика", "нарзан"])
-    yield
-    await asyncio.sleep(0.05)
-    await engine.dispose()
+    return storage
 
 
-async def test_local_user_is_single_and_persistent(local_user_env):
-    user1 = await views.get_or_create_local_user()
-    user2 = await views.get_or_create_local_user()
-    assert user1.id == user2.id
-    assert user1.email == settings.local_email()
+async def test_local_habit_list_is_created_with_starter_habits(
+    local_storage_env, tmp_path
+):
+    habit_list = await views.get_or_create_habit_list()
+    assert [h.name for h in habit_list.habits] == settings.LOCAL_START_HABITS
+    assert all(h.records == [] for h in habit_list.habits)
 
-    habit_list = await views.get_user_habit_list(user1)
-    names = [h.name for h in habit_list.habits]
-    assert names == settings.LOCAL_START_HABITS
-
-
-async def test_local_user_starter_habits_have_no_fake_history(local_user_env):
-    user = await views.get_or_create_local_user()
-    habit_list = await views.get_user_habit_list(user)
-    for habit in habit_list.habits:
-        assert habit.records == []
+    habits_file = tmp_path / "habits.json"
+    assert habits_file.exists()
+    data = json.loads(habits_file.read_text(encoding="utf-8"))
+    assert [h["name"] for h in data["habits"]] == settings.LOCAL_START_HABITS
 
 
-async def test_local_user_keeps_changes_between_requests(local_user_env):
-    user = await views.get_or_create_local_user()
-    habit_list = await views.get_user_habit_list(user)
+async def test_local_habit_list_is_single_and_persistent(
+    local_storage_env, tmp_path, monkeypatch
+):
+    habit_list = await views.get_or_create_habit_list()
     habit = habit_list.habits[0]
 
     today = datetime.date.today()
     await habit.tick(today, True, "note")
+    await local_storage_env.flush()
 
-    fresh = await views.get_user_habit_list(user)
+    # Simulate a restart with a fresh storage instance reading the same folder.
+    monkeypatch.setattr(views, "local_storage", LocalStorage(tmp_path))
+    fresh = await views.get_or_create_habit_list()
     fresh_habit = await fresh.get_habit_by(habit.id)
     assert fresh_habit is not None
-    assert today in [r.day for r in fresh_habit.records if r.done]
+    records = {r.day: r for r in fresh_habit.records}
+    assert today in records
+    assert records[today].done is True
+    assert records[today].text == "note"
+
+
+async def test_configs_persist_to_json(local_storage_env, tmp_path, monkeypatch):
+    await views.update_custom_css("body { color: red; } <script>")
+    await views.update_default_chips(["yes", "no", "skip"], {"skip": "#amber"})
+
+    assert (tmp_path / "configs.json").exists()
+
+    monkeypatch.setattr(views, "local_storage", LocalStorage(tmp_path))
+    configs = views.get_configs()
+    assert configs.custom_css == "body { color: red; } "
+    assert views.get_default_chips() == ["yes", "no", "skip"]
+    assert views.get_default_chips_mapping() == {"skip": "#amber"}
 
 
 def test_default_habit_list_uses_configured_names():

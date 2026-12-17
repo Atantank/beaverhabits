@@ -42,15 +42,14 @@ async def test_broadcast_logs_each_successful_websocket_push() -> None:
     manager = ConnectionManager()
     first = FakeWebSocket()
     second = FakeWebSocket()
-    await manager.connect("user-1", first)  # type: ignore[arg-type]
-    await manager.connect("user-1", second)  # type: ignore[arg-type]
+    await manager.connect(first)  # type: ignore[arg-type]
+    await manager.connect(second)  # type: ignore[arg-type]
 
     logs: list[str] = []
     sink = logger.add(logs.append, format="{message}")
     try:
         await manager.broadcast(
             TickChanged(
-                user_id="user-1",
                 habit_id="habit-1",
                 day=datetime.date(2026, 7, 11),
                 done=True,
@@ -66,5 +65,5 @@ async def test_broadcast_logs_each_successful_websocket_push() -> None:
     matching_logs = [line for line in logs if "[ws] broadcast tick_changed" in line]
     assert len(matching_logs) == 2
     assert all(
-        "user=user-1 habit=habit-1 day=2026-07-11" in line for line in matching_logs
+        "habit=habit-1 day=2026-07-11" in line for line in matching_logs
     )

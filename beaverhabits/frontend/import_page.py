@@ -4,14 +4,12 @@ from io import StringIO
 
 from nicegui import events, ui
 
-from beaverhabits import const
-from beaverhabits.app.db import User
+from beaverhabits import const, views
 from beaverhabits.frontend import icons
 from beaverhabits.frontend.layout import layout
 from beaverhabits.logger import logger
 from beaverhabits.storage.dict import DictHabitList
 from beaverhabits.storage.storage import HabitList, HabitListBuilder, HabitStatus
-from beaverhabits.views import user_storage
 
 
 async def import_from_json(text: str) -> HabitList:
@@ -65,7 +63,7 @@ async def import_from_csv(text: str) -> HabitList:
     return DictHabitList(output)
 
 
-def import_ui_page(user: User):
+def import_ui_page():
     async def handle_upload(e: events.UploadEventArguments):
         try:
             text = await e.file.text()
@@ -76,7 +74,7 @@ def import_ui_page(user: User):
             else:
                 raise ValueError("Unsupported format")
 
-            habit_list = await user_storage.get_user_habit_list(user)
+            habit_list = await views.get_or_create_habit_list()
             habits = HabitListBuilder(habit_list).status(HabitStatus.ACTIVE).build()
 
             added = set(other.habits) - set(habits)

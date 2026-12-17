@@ -6,7 +6,6 @@ from typing import List, Literal, Optional, Protocol, Self
 
 from dataclasses_json import DataClassJsonMixin
 
-from beaverhabits.app.db import User
 from beaverhabits.utils import PERIOD_TYPES, D
 
 
@@ -222,17 +221,15 @@ class HabitList[H: Habit](Protocol):
 
 
 class SessionStorage[L: HabitList](Protocol):
-    def get_user_habit_list(self) -> Optional[L]: ...
+    def get_habit_list(self) -> Optional[L]: ...
 
-    def save_user_habit_list(self, habit_list: L) -> None: ...
+    def save_habit_list(self, habit_list: L) -> None: ...
 
 
-class UserStorage[L: HabitList](Protocol):
-    async def get_user_habit_list(self, user: User) -> L: ...
+class HabitStorage[L: HabitList](Protocol):
+    async def get_habit_list(self) -> L: ...
 
-    async def init_user_habit_list(self, user: User, habit_list: L) -> None: ...
-
-    async def delete_user_habit_list(self, user: User) -> None: ...
+    async def init_habit_list(self, habit_list: L) -> None: ...
 
 
 class HabitListBuilder:
@@ -306,10 +303,9 @@ class ImageObject(DataClassJsonMixin):
     id: str
     url: str
     blob: bytes | None = None
-    owner: str | None = None
 
 
 class ImageStorage(Protocol):
-    async def save(self, byte_data: bytes, user: User | None = None) -> ImageObject: ...
+    async def save(self, byte_data: bytes) -> ImageObject: ...
 
-    async def get(self, uuid: str, user: User | None = None) -> ImageObject | None: ...
+    async def get(self, uuid: str) -> ImageObject | None: ...

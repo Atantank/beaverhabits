@@ -1,13 +1,11 @@
 import io
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, File, HTTPException, Request, status
+from fastapi import FastAPI, File, HTTPException, Request, status
 from fastapi.responses import StreamingResponse
 from nicegui import app, ui
 
 from beaverhabits import const, views
-from beaverhabits.app.db import User
-from beaverhabits.app.dependencies import current_active_user
 from beaverhabits.configs import settings
 from beaverhabits.frontend.add_page import add_page_ui
 from beaverhabits.frontend.export_page import export_page
@@ -88,61 +86,55 @@ async def demo_export() -> None:
     if not habit_list:
         ui.notify("No habits to export", color="negative")
         return
-    await views.export_user_habit_list(habit_list, "demo")
+    await views.export_habit_list(habit_list)
 
 
 @ui.page("/gui")
 @ui.page("/")
-async def index_page(
-    user: User = Depends(current_active_user),
-) -> None:
+async def index_page() -> None:
     days = await dummy_days(settings.INDEX_HABIT_DATE_COLUMNS)
-    habit_list = await views.get_user_habit_list(user)
+    habit_list = await views.get_or_create_habit_list()
     index_page_ui(days, habit_list)
     refresh_habit_list_when_today_changes(days, habit_list)
 
-    await views.set_user_cookies(user)
-
 
 @ui.page("/gui/add")
-async def add_page(user: User = Depends(current_active_user)) -> None:
-    habit_list = await views.get_user_habit_list(user)
+async def add_page() -> None:
+    habit_list = await views.get_or_create_habit_list()
     add_page_ui(habit_list)
 
 
 @ui.page("/gui/stats")
-async def stats_page(user: User = Depends(current_active_user)) -> None:
-    habit_list = await views.get_user_habit_list(user)
+async def stats_page() -> None:
+    habit_list = await views.get_or_create_habit_list()
     today = await get_user_today_date()
     stats_page_ui(today, habit_list)
 
 
 @ui.page("/gui/order")
-async def order_page(user: User = Depends(current_active_user)) -> None:
-    habit_list = await views.get_user_habit_list(user)
+async def order_page() -> None:
+    habit_list = await views.get_or_create_habit_list()
     order_page_ui(habit_list)
 
 
 @ui.page("/gui/habits/{habit_id}")
-async def habit_page(habit_id: str, user: User = Depends(current_active_user)) -> None:
+async def habit_page(habit_id: str) -> None:
     today = await get_user_today_date()
-    habit = await views.get_user_habit(user, habit_id)
+    habit = await views.get_habit(habit_id)
     habit_page_ui(today, habit)
 
 
 @ui.page("/gui/habits/{habit_id}/streak")
 @ui.page("/gui/habits/{habit_id}/heatmap")
-async def gui_habit_page_heatmap(
-    habit_id: str, user: User = Depends(current_active_user)
-) -> None:
-    habit = await views.get_user_habit(user, habit_id)
+async def gui_habit_page_heatmap(habit_id: str) -> None:
+    habit = await views.get_habit(habit_id)
     today = await get_user_today_date()
     heatmap_page(today, habit)
 
 
 @ui.page("/gui/export")
-async def gui_export(user: User = Depends(current_active_user)) -> None:
-    habit_list = await views.get_user_habit_list(user)
+async def gui_export() -> None:
+    habit_list = await views.get_or_create_habit_list()
     if not habit_list:
         ui.notify("No habits to export", color="negative")
         return
@@ -150,36 +142,34 @@ async def gui_export(user: User = Depends(current_active_user)) -> None:
 
 
 @ui.page("/gui/import")
-async def gui_import(user: User = Depends(current_active_user)) -> None:
-    import_ui_page(user)
+async def gui_import() -> None:
+    import_ui_page()
 
 
 @ui.page("/settings")
 @ui.page("/gui/settings")
-async def gui_settings(user: User = Depends(current_active_user)) -> None:
-    await settings_page(user)
+async def gui_settings() -> None:
+    await settings_page()
 
 
 @ui.page("/gui/completion-status")
-async def gui_chip_sets(user: User = Depends(current_active_user)) -> None:
-    await chip_sets_page(user)
+async def gui_chip_sets() -> None:
+    await chip_sets_page()
 
 
 @app.post("/assets")
-async def upload_note_image(
-    file: Annotated[bytes, File()], user: User = Depends(current_active_user)
-):
+async def upload_note_image(file: Annotated[bytes, File()]):
     if not file:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail="No file provided"
         )
 
-    return await image_storage.save(file, user)
+    return await image_storage.save(file)
 
 
 @app.get("/assets/{image_id}")
-async def get_note_image(image_id: str, user: User = Depends(current_active_user)):
-    img = await image_storage.get(image_id, user)
+async def get_note_image(image_id: str):
+    img = await image_storage.get(image_id)
     if not (img and img.blob):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Image not found"

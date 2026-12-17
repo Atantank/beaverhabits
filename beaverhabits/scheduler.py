@@ -26,6 +26,6 @@ async def daily_backup_task():
 
         # Back up the single local habit list
         try:
-            await views.backup_local_habit_list()
+            await views.backup_habit_list()
         except Exception:
             logger.exception("Error during daily backup task")

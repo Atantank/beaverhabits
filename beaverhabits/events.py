@@ -9,7 +9,6 @@ from beaverhabits.logger import logger
 
 @dataclass(frozen=True)
 class TickChanged:
-    user_id: str
     habit_id: str
     day: datetime.date
     done: bool
@@ -19,7 +18,6 @@ class TickChanged:
 
 @dataclass(frozen=True)
 class HabitListChanged:
-    user_id: str
     # Serialized habit list metadata (no records). Passed through verbatim to
     # other connected devices so they can apply it without a full pull.
     payload: dict

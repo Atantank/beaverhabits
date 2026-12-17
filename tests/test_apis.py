@@ -4,20 +4,19 @@ The app is single-user: endpoints work without authentication headers.
 """
 
 import asyncio
-import uuid
 from datetime import date, datetime
 
 import pytest
 from fastapi.testclient import TestClient
 
 from beaverhabits import views
-from beaverhabits.app.db import engine
 from beaverhabits.configs import settings
 from beaverhabits.main import app
 from beaverhabits.routes.api import _habit_list_export_data
-from beaverhabits.storage import user_file
+from beaverhabits.routes import routes as gui_routes
 from beaverhabits.storage.dict import DictHabitList
-from beaverhabits.storage.user_file import UserDiskStorage
+from beaverhabits.storage.images import FileImageStorage
+from beaverhabits.storage.local import LocalStorage
 
 
 # ============================================================================
@@ -26,13 +25,10 @@ from beaverhabits.storage.user_file import UserDiskStorage
 
 
 @pytest.fixture(autouse=True)
-async def isolated_local_user(tmp_path, monkeypatch):
-    """Give every test a fresh local user and isolated disk storage."""
-    monkeypatch.setattr(user_file, "USER_DATA_FOLDER", str(tmp_path))
-    monkeypatch.setattr(views, "user_storage", UserDiskStorage())
-    monkeypatch.setattr(
-        settings, "LOCAL_USER_EMAIL", f"testuser_{uuid.uuid4().hex}@test.com"
-    )
+async def isolated_storage(tmp_path, monkeypatch):
+    """Give every test isolated JSON storage and no starter habits."""
+    monkeypatch.setattr(views, "local_storage", LocalStorage(tmp_path))
+    monkeypatch.setattr(gui_routes, "image_storage", FileImageStorage(tmp_path))
     monkeypatch.setattr(settings, "LOCAL_START_HABITS", [])
     yield
     # Let background file writes finish before tmp_path is removed.
@@ -43,7 +39,6 @@ async def isolated_local_user(tmp_path, monkeypatch):
 async def client_fixture():
     with TestClient(app, raise_server_exceptions=True) as client:
         yield client
-    await engine.dispose()
 
 
 @pytest.fixture
@@ -94,6 +89,21 @@ def test_login_pages_are_removed(client: TestClient):
 def test_sync_websocket_connects_without_token(client: TestClient):
     with client.websocket_connect("/api/v1/sync/ws") as websocket:
         websocket.send_json({"type": "noop"})
+
+
+def test_assets_upload_and_download_without_auth(client: TestClient):
+    response = client.post(
+        "/assets",
+        files={"file": ("note.png", b"png-bytes", "image/png")},
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["url"].startswith("/assets/")
+
+    image = client.get(data["url"])
+    assert image.status_code == 200
+    assert image.content == b"png-bytes"
+    assert client.get("/assets/not-a-uuid").status_code == 404
 
 
 # ============================================================================
