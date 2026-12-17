@@ -26,6 +26,12 @@ uv run uvicorn beaverhabits.main:app --host 0.0.0.0 --port 9001
 
 # тесты — критерий готовности любой правки
 uv run --group dev pytest -q
+
+# запуск в Docker Desktop (перед первым запуском: Copy-Item .env.example .env + секрет)
+docker compose up -d --build
+docker compose ps
+docker compose logs -f
+docker compose down
 ```
 
 Проверка после запуска: `GET /health` → 200, `GET /`, `/gui`, `/demo` → 200.
@@ -36,8 +42,9 @@ uv run --group dev pytest -q
 - `beaverhabits/` — приложение: `main.py` (FastAPI-приложение), `configs.py` (все настройки через env), `routes/`, `frontend/`, `storage/` (JSON-хранилище `local.py`, картинки `images.py`, демо-сессия `session_memory.py`), `core/`, `views.py`.
 - `tests/` — pytest (`pytest.ini` → asyncio auto).
 - `statics/` — статика UI (`libs/`, `pwa/`, `images/`).
-- `docker/`, `start.sh` — инфраструктура запуска; деплой в личном форке не используется.
-- `README.md` — краткое описание и запуск.
+- `docker/`, `start.sh` — Docker-образ приложения (uv 0.13.16, запуск под `nobody`).
+- `compose.yaml`, `.env.example` — запуск через Docker Compose; локальный `.env` ignored, named volume `beaverhabits_data` → `/app/.user`.
+- `README.md` — краткое описание, локальный запуск и Docker-раздел.
 - `AGENTS.md` — этот файл.
 
 ## Правила для агента
@@ -74,6 +81,8 @@ uv run --group dev pytest -q
   - Данные лежат в `.user/habits.json`, `.user/configs.json`, `.user/images/`; запись атомарная (`.tmp` + `os.replace`). Стартовые привычки задаёт `LOCAL_START_HABITS` (по умолчанию `гимнастика`, `нарзан`).
   - В тестах хранилище изолируется через `monkeypatch.setattr(views, "local_storage", LocalStorage(tmp_path))`; реальная папка `.user/` не затрагивается.
   - Настройки приложения читаются из `configs.py` (env-флаги тема, колонки, теги, бэкап и т.д.); отдельного пользователя/профиля нет.
+  - Docker: `compose.yaml` поднимает один контейнер (`beaverhabits`, образ `beaverhabits:local`) с volume `beaverhabits_data` в `/app/.user`; порт по умолчанию `127.0.0.1:9001:8080`, `BIND_IP=0.0.0.0` открывает LAN (авторизации нет). `TZ` и `TIME_ZONE` по умолчанию `Asia/Yekaterinburg` (Dockerfile, compose, `.env.example`). Контейнер работает под `nobody`, один worker; `docker compose down -v` удаляет данные.
+  - Локальный `.env` в корне читают и `configs.py` (`dotenv.load_dotenv()`), и Docker Compose; в Git не коммитится. `.gitattributes` задаёт LF для `*.sh`, `Dockerfile*`, `*.dockerfile`, `.dockerignore` (переопределяет `core.autocrlf=true` на Windows).
 
 ### Папка проекта
 
