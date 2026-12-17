@@ -17,6 +17,8 @@ services:
         required: false
     environment:
       NICEGUI_STORAGE_SECRET: ${NICEGUI_STORAGE_SECRET:?Set NICEGUI_STORAGE_SECRET in .env (copy .env.example to .env)}
+      TZ: ${TZ:-Asia/Yekaterinburg}
+      TIME_ZONE: ${TIME_ZONE-Asia/Yekaterinburg}
     volumes:
       - data:/app/.user
 

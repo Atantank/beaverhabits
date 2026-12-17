@@ -1,6 +1,8 @@
 FROM python:3.14-slim AS python-base
 ENV UV_COMPILE_BYTECODE=1 \
     PYTHONUNBUFFERED=1 \
+    TZ=Asia/Yekaterinburg \
+    TIME_ZONE=Asia/Yekaterinburg \
     \
     PYSETUP_PATH="/opt/pysetup" \
     VENV_PATH="/opt/pysetup/.venv"
