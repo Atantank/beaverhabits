@@ -1,5 +1,6 @@
 FROM python:3.14-slim AS python-base
 ENV UV_COMPILE_BYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
     \
     PYSETUP_PATH="/opt/pysetup" \
     VENV_PATH="/opt/pysetup/.venv"
@@ -16,20 +17,10 @@ RUN apt-get update && apt-get install --no-install-recommends -y \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR $PYSETUP_PATH
-ADD https://astral.sh/uv/0.5.26/install.sh /uv-installer.sh
-RUN sh /uv-installer.sh && rm /uv-installer.sh
-ENV PATH="/root/.local/bin/:$PATH"
+COPY --from=ghcr.io/astral-sh/uv:0.13.16 /uv /uvx /bin/
 
 COPY uv.lock pyproject.toml ./
 RUN uv sync --frozen --no-install-project --no-dev -v
-
-# [Experimental] Remove unused nicegui libs
-ENV NICEGUI_LIB_PATH="$VENV_PATH/lib/python*/site-packages/nicegui/elements/lib"
-RUN for path in $(ls -d $NICEGUI_LIB_PATH); do \
-    rm -rf "$path/mermaid/" && \
-    rm -rf "$path/plotly/" && \
-    rm -rf "$path/vanilla-jsoneditor/"; \
-done
 
 FROM python-base AS production
 EXPOSE 8080
@@ -39,8 +30,10 @@ COPY start.sh .
 COPY beaverhabits ./beaverhabits
 COPY statics ./statics
 COPY healthcheck.py .
-RUN chmod -R g+w /app && \
-    chown -R nobody /app
+RUN sed -i 's/\r$//' start.sh && \
+    mkdir -p /app/.user && \
+    chmod -R g+w /app && \
+    chown -R nobody:nogroup /app
 USER nobody
 
 HEALTHCHECK --interval=30s --timeout=3s --retries=3 \

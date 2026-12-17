@@ -157,3 +157,17 @@ test.db
 .user/
 screenshots/
 tags
+
+# Version control, CI, agent and local dev files
+.git/
+.gitignore
+.gitattributes
+.github/
+.claude/
+AGENTS.md
+README.md
+tests/
+pytest.ini
+run.bat
+run.ps1
+.env*

@@ -4,7 +4,7 @@ import requests
 
 def check_service():
     try:
-        response = requests.get("http://localhost:8080/health")
+        response = requests.get("http://127.0.0.1:8080/health")
         if response.status_code == 200:
             sys.exit(0)
     except requests.exceptions.RequestException as e:
