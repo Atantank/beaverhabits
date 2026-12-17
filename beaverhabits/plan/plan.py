@@ -1,24 +1,14 @@
 import asyncio
 import random
 
-from nicegui import app, ui
+from nicegui import ui
 
-from beaverhabits.app import crud
-from beaverhabits.app.auth import user_from_token
 from beaverhabits.configs import settings
-from beaverhabits.logger import logger
-from beaverhabits.storage.meta import page_path
 from beaverhabits.storage.storage import HabitList, HabitStatus
 
 
 async def checkout():
-    token = app.storage.user.get("auth_token")
-    logger.debug(f"Checkout token: {token}")
-    user = await user_from_token(token)
-    email = user.email if user else ""
-    logger.info(f"Checkout email: {email}")
-
-    ui.run_javascript(f"openCheckout('{email}')")
+    ui.run_javascript("openCheckout('')")
 
 
 def redirect_pricing(msg: str):
@@ -27,20 +17,8 @@ def redirect_pricing(msg: str):
 
 
 async def check_pro() -> bool:
-    if not settings.ENABLE_PLAN:
-        return True
-    if "demo" in page_path():
-        return True
-
-    token = app.storage.user.get("auth_token")
-    user = await user_from_token(token)
-    if user:
-        customer = await crud.get_user_identity(user.email)
-        if customer and customer.activated:
-            logger.info(f"User is Pro: {user.email}, {customer.id}")
-            return True
-
-    return False
+    # Single-user app without accounts or billing: all features are available.
+    return True
 
 
 # decorator to check if user is pro, e.g. @pro_required("Max user reached")

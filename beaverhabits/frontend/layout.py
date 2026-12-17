@@ -4,7 +4,6 @@ from contextlib import contextmanager
 from nicegui import background_tasks, ui
 
 from beaverhabits import const, views
-from beaverhabits.app.auth import user_logout
 from beaverhabits.configs import settings
 from beaverhabits.frontend import css, icons
 from beaverhabits.frontend.components import (
@@ -149,12 +148,6 @@ def menu_component():
 
         # About page
         menu_icon_item("Help", show_help_dialog)
-        separator()
-
-        # Login & Logout (local single-user mode has no account to log out of)
-        if not settings.LOCAL_MODE:
-            separator()
-            menu_icon_item("Logout", lambda: user_logout() and ui.navigate.to("/login"))
 
 
 @contextmanager

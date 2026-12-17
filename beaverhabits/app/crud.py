@@ -3,7 +3,7 @@ import uuid
 from typing import Sequence
 from uuid import UUID
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 
 from beaverhabits.logger import logger
 
@@ -18,6 +18,28 @@ from .db import (
 )
 
 get_async_session_context = contextlib.asynccontextmanager(get_async_session)
+
+
+async def get_user_by_email(email: str) -> User | None:
+    async with get_async_session_context() as session:
+        stmt = select(User).where(func.lower(User.email) == email.lower())
+        result = await session.execute(stmt)
+        return result.scalar_one_or_none()
+
+
+async def create_local_user(email: str) -> User:
+    async with get_async_session_context() as session:
+        user = User(
+            email=email,
+            hashed_password="",
+            is_active=True,
+            is_superuser=False,
+            is_verified=True,
+        )
+        session.add(user)
+        await session.commit()
+        await session.refresh(user)
+        return user
 
 
 async def update_user_habit_list(user: User, data: dict) -> None:

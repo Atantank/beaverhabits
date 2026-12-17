@@ -24,8 +24,8 @@ async def daily_backup_task():
 
         await asyncio.sleep(wait_time)
 
-        # Call the function to backup all users' data
+        # Back up the single local habit list
         try:
-            await views.backup_all_users()
+            await views.backup_local_habit_list()
         except Exception:
             logger.exception("Error during daily backup task")

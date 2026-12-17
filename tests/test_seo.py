@@ -46,7 +46,7 @@ def test_api_docs_noindex_and_head_middleware():
     test_app = FastAPI()
     test_app.middleware("http")(Digest)
 
-    for path in ["/demo", "/privacy", "/terms", "/login", "/register"]:
+    for path in ["/demo", "/privacy", "/terms"]:
         @test_app.get(path)
         def _page(p=path):
             return HTMLResponse(f"<html><body>{p}</body></html>")
@@ -58,7 +58,7 @@ def test_api_docs_noindex_and_head_middleware():
         assert resp.status_code == 200
         assert resp.headers.get("x-robots-tag") == "noindex, nofollow"
 
-    for path in ["/demo", "/privacy", "/terms", "/login", "/register"]:
+    for path in ["/demo", "/privacy", "/terms"]:
         get_resp = client.get(path)
         head_resp = client.head(path)
         assert get_resp.status_code == 200

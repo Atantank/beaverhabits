@@ -7,8 +7,6 @@ from fastapi import (
     Depends,
     FastAPI,
     HTTPException,
-    Query,
-    Response,
     WebSocket,
     WebSocketDisconnect,
 )
@@ -16,9 +14,6 @@ from loguru import logger
 from pydantic import BaseModel
 
 from beaverhabits import views
-from beaverhabits.app import crud
-from beaverhabits.app.auth import user_from_token
-from beaverhabits.app.crud import get_user_by_api_token
 from beaverhabits.app.db import User
 from beaverhabits.app.dependencies import current_active_user
 from beaverhabits.core.completions import CStatus, get_habit_date_completion
@@ -35,13 +30,6 @@ from beaverhabits.storage.storage import (
 )
 
 api_router = APIRouter()
-
-
-@api_router.delete("/account", status_code=204, tags=["account"])
-async def delete_account(user: User = Depends(current_active_user)) -> Response:
-    """Remove personal data and archive an anonymous disabled account record."""
-    await views.delete_user_account(user)
-    return Response(status_code=204)
 
 
 async def current_habit_list(user: User = Depends(current_active_user)) -> HabitList:
@@ -303,27 +291,17 @@ def format_json_response(habit: Habit) -> dict:
 # ---------------------------------------------------------------------------
 # Realtime tick over WebSocket.
 #
-# Each device opens one authenticated socket (?token=<jwt|api_token>). A tick
-# is persisted (reusing habit.tick) and fanned out to the user's OTHER sockets,
-# which apply it directly -- the payload is self-contained, so no follow-up
-# pull is needed. Single worker (gunicorn -w 1) => in-process broadcast, no
-# external broker required.
+# Each device opens a socket (no authentication in this single-user app). A tick
+# is persisted (reusing habit.tick) and fanned out to the other connected
+# sockets, which apply it directly -- the payload is self-contained, so no
+# follow-up pull is needed. Single worker (gunicorn -w 1) => in-process
+# broadcast, no external broker required.
 # ---------------------------------------------------------------------------
 
 
 def _websocket_tick_text(message: dict) -> str | None:
     text = message.get("text")
     return "" if "text" in message and text is None else text
-
-
-async def _authenticate_ws(token: str | None) -> User | None:
-    if not token:
-        return None
-    if user := await user_from_token(token):
-        return user
-    if user := await get_user_by_api_token(token):
-        return user
-    return None
 
 
 async def _apply_push_habit_list(user: User, msg: dict) -> None:
@@ -382,12 +360,8 @@ async def _apply_push_habit_list(user: User, msg: dict) -> None:
 
 
 @api_router.websocket("/sync/ws")
-async def sync_ws(websocket: WebSocket, token: str | None = Query(default=None)):
-    user = await _authenticate_ws(token)
-    if user is None:
-        await websocket.close(code=1008)  # policy violation
-        return
-
+async def sync_ws(websocket: WebSocket):
+    user = await views.get_or_create_local_user()
     user_id = str(user.id)
     await manager.connect(user_id, websocket)
     try:

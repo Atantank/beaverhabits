@@ -5,7 +5,6 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.responses import Response
 
-from beaverhabits.app.app import init_auth_routes
 from beaverhabits.app.db import create_db_and_tables
 from beaverhabits.configs import settings
 from beaverhabits.logger import logger
@@ -19,12 +18,6 @@ logger.info("Starting BeaverHabits...")
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    # Validate configuration
-    if settings.REQUIRE_ADMIN_FOR_REGISTRATION and not settings.ADMIN_EMAIL:
-        raise RuntimeError(
-            "ADMIN_EMAIL must be set when REQUIRE_ADMIN_FOR_REGISTRATION is enabled"
-        )
-
     # Enable warning msg
     if settings.DEBUG:
         logger.info("Debug mode enabled")
@@ -46,9 +39,8 @@ async def lifespan(_: FastAPI):
 app = FastAPI(lifespan=lifespan)
 
 
-# auth
+# routes
 init_metrics_routes(app)
-init_auth_routes(app)
 init_api_routes(app)
 if settings.ENABLE_PLAN:
     from beaverhabits.plan.paddle import init_paddle_routes
@@ -81,7 +73,7 @@ if settings.SENTRY_DSN:
     )
 
 
-PUBLIC_HEAD_PATHS = {"/demo", "/privacy", "/terms", "/login", "/register"}
+PUBLIC_HEAD_PATHS = {"/demo", "/privacy", "/terms"}
 NOINDEX_API_DOC_PATHS = {"/docs", "/redoc", "/openapi.json"}
 
 

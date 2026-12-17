@@ -1321,57 +1321,6 @@ def habit_edit_dialog(habit: Habit) -> ui.dialog:
     return dialog
 
 
-def auth_header(text: str):
-    with ui.row():
-        ui.label(text).classes("text-3xl font-bold")
-
-
-def auth_redirect(text: str, target: str):
-    return link(text, target).classes("text-xs text-gray-950")
-
-
-def auth_forgot_password(email_input: ui.input, reset: Callable):
-    async def try_forgot_password():
-        email = email_input.value
-        if not email:
-            ui.notify("Email is required", color="negative")
-            return
-
-        spinner.classes(remove="hidden")
-        await reset(email)
-        spinner.classes("hidden")
-
-    forgot_entry = auth_redirect("Forgot password?", "#")
-    forgot_entry.on("click", try_forgot_password)
-    spinner = ui.spinner().classes("hidden")
-
-
-def auth_email(value: str | None = None):
-    email = ui.input("Email").classes("w-full")
-    if value:
-        email.value = value
-    return email
-
-
-def auth_password(title: str = "Password", value: str | None = None):
-    password = ui.input("password", password=True, password_toggle_button=True)
-    password.classes("w-full")
-    if value:
-        password.value = value
-    if title:
-        password.label = title
-    return password
-
-
-@contextmanager
-def auth_card(title: str, func: Callable):
-    with ui.card().classes("absolute-center shadow-none w-80 sm:w-96"):
-        with ui.column().classes("w-full gap-4"):
-            auth_header(title)
-            yield
-            ui.button("Continue", on_click=func).props("dense").classes("w-full")
-
-
 def habit_name_menu(
     habit: Habit,
     refresh: Callable | None = None,

@@ -1,3 +1,4 @@
+import asyncio
 import uuid
 
 import pytest
@@ -5,27 +6,12 @@ from nicegui import ui
 from nicegui.testing import User
 
 from beaverhabits import views
-from beaverhabits.app.auth import user_authenticate, user_create
-from beaverhabits.app.db import User as HabitUser
 from beaverhabits.app.db import create_db_and_tables, engine
-from beaverhabits.configs import StorageType, settings
+from beaverhabits.configs import settings
+from beaverhabits.storage import user_file
+from beaverhabits.storage.user_db import UserDatabaseStorage
+from beaverhabits.storage.user_file import UserDiskStorage
 from beaverhabits.utils import dummy_days
-
-EMAIL = f"{uuid.uuid1()}@test.com"
-PASSWORD = "test"
-
-
-@pytest.fixture
-async def habit_user():
-    await create_db_and_tables()
-
-    user = await user_authenticate(email=EMAIL, password=PASSWORD)
-    if not user:
-        user = await user_create(email=EMAIL, password=PASSWORD)
-    yield user
-
-    # close db connection after test
-    await engine.dispose()
 
 
 async def test_user_session(user: User):
@@ -38,41 +24,34 @@ async def test_user_session(user: User):
     await user.open("/")
 
 
-async def test_user_db(user: User, habit_user: HabitUser):
-    settings.HABITS_STORAGE = StorageType.USER_DATABASE
-
-    @ui.page("/")
-    async def page():
-        days = await dummy_days(5)
-        habit_list = await views.get_or_create_user_habit_list(
-            habit_user, views.dummy_habit_list(days)
-        )
-        assert habit_list is not None
-
-        habit_list = await views.get_user_habit_list(habit_user)
-        assert habit_list is not None
-
-    await user.open("/")
-
-    # close db connection after test
-
+@pytest.fixture
+async def db():
+    await create_db_and_tables()
+    yield
     await engine.dispose()
 
 
-async def test_user_disk(user: User, habit_user: HabitUser):
-    settings.HABITS_STORAGE = StorageType.USER_DISK
+async def test_user_disk(db, tmp_path, monkeypatch):
+    monkeypatch.setattr(user_file, "USER_DATA_FOLDER", str(tmp_path))
+    monkeypatch.setattr(views, "user_storage", UserDiskStorage())
+    monkeypatch.setattr(
+        settings, "LOCAL_USER_EMAIL", f"disk_{uuid.uuid4().hex}@test.com"
+    )
 
-    @ui.page("/")
-    async def page():
-        days = await dummy_days(5)
-        habit_list = await views.get_or_create_user_habit_list(
-            habit_user, views.dummy_habit_list(days)
-        )
-        assert habit_list is not None
+    user = await views.get_or_create_local_user()
+    habit_list = await views.get_user_habit_list(user)
+    assert habit_list is not None
+    assert habit_list.habits
+    await asyncio.sleep(0.05)
 
-        habit_list = await views.get_user_habit_list(habit_user)
-        assert habit_list is not None
 
-    await user.open("/")
-    # close db connection after test
-    await engine.dispose()
+async def test_user_db(db, monkeypatch):
+    monkeypatch.setattr(views, "user_storage", UserDatabaseStorage())
+    monkeypatch.setattr(
+        settings, "LOCAL_USER_EMAIL", f"db_{uuid.uuid4().hex}@test.com"
+    )
+
+    user = await views.get_or_create_local_user()
+    habit_list = await views.get_user_habit_list(user)
+    assert habit_list is not None
+    assert habit_list.habits

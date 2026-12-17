@@ -1,11 +1,9 @@
 from nicegui import ui
 
 from beaverhabits import const, views
-from beaverhabits.app.db import User
 from beaverhabits.frontend.components import compat_card, habit_backup_dialog
 from beaverhabits.frontend.layout import layout
 from beaverhabits.storage.storage import HabitList
-from beaverhabits.utils import send_email
 
 
 def backup_panel(habit_list: HabitList):
@@ -17,8 +15,8 @@ def backup_panel(habit_list: HabitList):
     btn.props("outline")
 
 
-def export_panel(habit_list: HabitList, user: User):
-    export_json = lambda: views.export_user_habit_list(habit_list, user.email)
+def export_panel(habit_list: HabitList):
+    export_json = lambda: views.export_user_habit_list(habit_list, "local")
 
     ui.label(
         "Export to JSON for a nice way to share and re-import your habits anytime."
@@ -28,44 +26,12 @@ def export_panel(habit_list: HabitList, user: User):
     btn.props("outline")
 
 
-def delete_account(habit_list: HabitList, user: User):
-
-    ui.label(f"Permanently delete account {user.email}.")
-    btn = ui.button("Delete", icon="sym_r_delete", color=None)
-    btn.props("outline")
-
-    with ui.dialog() as dialog, ui.card():
-        ui.label(
-            f"⚠️ Warning: Account {user.email} will be permanently deleted. This action cannot be reversed."
-        )
-        with ui.row():
-            ui.button("Yes", on_click=lambda: dialog.submit(True))
-            ui.button("No", on_click=lambda: dialog.submit(False))
-
-    export_json = lambda: views.export_user_habit_list(habit_list, user.email)
-
-    async def show():
-        result = await dialog
-        if not result:
-            return
-
-        await export_json()
-
-        await views.delete_user_account(user)
-
-        ui.navigate.reload()
-
-    btn.on_click(show)
-
-
-async def export_page(habit_list: HabitList, user: User):
+async def export_page(habit_list: HabitList):
     ui.colors(primary=const.DARK_COLOR)
 
     with layout(title="Export"):
         with ui.column().classes("w-80"):
             with compat_card().classes("w-full"):
-                export_panel(habit_list, user)
+                export_panel(habit_list)
             with compat_card().classes("w-full"):
                 backup_panel(habit_list)
-            with compat_card().classes("w-full"):
-                delete_account(habit_list, user)
