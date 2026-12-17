@@ -9,8 +9,8 @@ from beaverhabits.storage.storage import HabitList
 def backup_panel(habit_list: HabitList):
     backup = lambda: habit_backup_dialog(habit_list).open()
 
-    ui.label("Backup your habits to JSON daily at midnight.")
-    btn = ui.button("Backup", icon="sym_r_backup", color=None)
+    ui.label("Ежедневный бэкап привычек в JSON в полночь.")
+    btn = ui.button("Бэкап", icon="sym_r_backup", color=None)
     btn.on("click", backup)
     btn.props("outline")
 
@@ -19,9 +19,9 @@ def export_panel(habit_list: HabitList):
     export_json = lambda: views.export_habit_list(habit_list)
 
     ui.label(
-        "Export to JSON for a nice way to share and re-import your habits anytime."
+        "Экспорт в JSON, чтобы удобно делиться привычками и импортировать их обратно."
     )
-    btn = ui.button("Export JSON", icon="sym_r_download", color=None)
+    btn = ui.button("Экспорт JSON", icon="sym_r_download", color=None)
     btn.on("click", export_json)
     btn.props("outline")
 
@@ -29,7 +29,7 @@ def export_panel(habit_list: HabitList):
 async def export_page(habit_list: HabitList):
     ui.colors(primary=const.DARK_COLOR)
 
-    with layout(title="Export"):
+    with layout(title="Экспорт"):
         with ui.column().classes("w-80"):
             with compat_card().classes("w-full"):
                 export_panel(habit_list)

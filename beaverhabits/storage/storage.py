@@ -282,7 +282,7 @@ def habits_by_tags(active_habits: list[Habit]) -> dict[str, list[Habit]]:
     groups = {
         tag: [habit for habit in active_habits if tag in habit.tags] for tag in tags
     }
-    groups["Others"] = [habit for habit in active_habits if not habit.tags]
+    groups["Другие"] = [habit for habit in active_habits if not habit.tags]
     return groups
 
 

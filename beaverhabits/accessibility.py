@@ -7,7 +7,7 @@ from nicegui import ui
 def build_weeks_text_alternative(
     today: datetime.date, ticked_days: list[datetime.date]
 ) -> str:
-    text = "last 3 weeks progress: "
+    text = "прогресс за последние 3 недели: "
     for i in range(3):
         end = today - timedelta(days=today.weekday() + 7 * i)
         start = end - timedelta(days=7 * (i + 1))
@@ -20,7 +20,7 @@ def build_weeks_text_alternative(
 def build_months_text_alternative(
     today: datetime.date, ticked_days: list[datetime.date]
 ) -> str:
-    text = "last 3 months progress: "
+    text = "прогресс за последние 3 месяца: "
 
     end = today
     for _ in range(3):

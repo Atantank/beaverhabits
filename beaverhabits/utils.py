@@ -28,8 +28,55 @@ TIME_ZONE_KEY = "timezone"
 DARK_MODE_KEY = "dark_mode"
 
 PERIOD_TYPES = D, W, M, Y = "D", "W", "M", "Y"
-PERIOD_TYPES_FOR_HUMAN = {D: "Day(s)", W: "Week(s)", M: "Month(s)", Y: "Year(s)"}
+PERIOD_TYPES_FOR_HUMAN = {D: "дн.", W: "нед.", M: "мес.", Y: "г."}
 PERIOD_TYPE: TypeAlias = Literal["D", "W", "M", "Y"]
+
+MONTH_ABBR_RU = (
+    "янв",
+    "фев",
+    "мар",
+    "апр",
+    "май",
+    "июн",
+    "июл",
+    "авг",
+    "сен",
+    "окт",
+    "ноя",
+    "дек",
+)
+MONTHS_GENITIVE_RU = (
+    "января",
+    "февраля",
+    "марта",
+    "апреля",
+    "мая",
+    "июня",
+    "июля",
+    "августа",
+    "сентября",
+    "октября",
+    "ноября",
+    "декабря",
+)
+WEEKDAY_ABBR_RU = ("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
+
+
+def ru_plural(n: int, one: str, few: str, many: str) -> str:
+    n = abs(n)
+    if n % 10 == 1 and n % 100 != 11:
+        return one
+    if 2 <= n % 10 <= 4 and not (12 <= n % 100 <= 14):
+        return few
+    return many
+
+
+def format_days_ru(n: int) -> str:
+    return f"{n} {ru_plural(n, 'день', 'дня', 'дней')}"
+
+
+def format_date_ru(day: datetime.date) -> str:
+    return f"{day.day} {MONTHS_GENITIVE_RU[day.month - 1]} {day.year}"
 
 
 def on_connect_task(fn):
@@ -359,13 +406,15 @@ def format_date_difference(start: datetime.date, today: datetime.date) -> str:
 
     parts = []
     if diff.years >= 1:
-        parts.append(f"{diff.years} years")
+        parts.append(f"{diff.years} {ru_plural(diff.years, 'год', 'года', 'лет')}")
 
     if diff.months >= 1:
-        parts.append(f"{diff.months} months")
+        parts.append(
+            f"{diff.months} {ru_plural(diff.months, 'месяц', 'месяца', 'месяцев')}"
+        )
 
     if diff.days >= 1:
-        parts.append(f"{diff.days} days")
+        parts.append(format_days_ru(diff.days))
 
     return " ".join(parts)
 

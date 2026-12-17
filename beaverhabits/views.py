@@ -36,7 +36,13 @@ def dummy_habit_list(days: list[datetime.date]):
                 {"day": day.strftime(DAY_MASK), "done": True} for day in days if pick()
             ],
         }
-        for name in ("Order pizz", "Running", "Table Tennis", "Clean", "Call mom")
+        for name in (
+            "Заказать пиццу",
+            "Бег",
+            "Настольный теннис",
+            "Уборка",
+            "Позвонить маме",
+        )
     ]
     return DictHabitList({"habits": items})
 

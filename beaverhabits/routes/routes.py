@@ -24,7 +24,7 @@ from beaverhabits.frontend.streaks import heatmap_page
 from beaverhabits.storage import image_storage
 from beaverhabits.utils import dummy_days, fetch_user_dark_mode, get_user_today_date
 
-@ui.page("/demo", title="Live Demo - Beaver Habit Tracker")
+@ui.page("/demo", title="Демо — Beaver: трекер привычек")
 async def demo_index_page() -> None:
     days = await dummy_days(settings.INDEX_HABIT_DATE_COLUMNS)
     habit_list = views.get_or_create_session_habit_list(days)
@@ -84,7 +84,7 @@ async def demo_chip_sets() -> None:
 async def demo_export() -> None:
     habit_list = views.get_session_habit_list()
     if not habit_list:
-        ui.notify("No habits to export", color="negative")
+        ui.notify("Нет привычек для экспорта", color="negative")
         return
     await views.export_habit_list(habit_list)
 
@@ -136,7 +136,7 @@ async def gui_habit_page_heatmap(habit_id: str) -> None:
 async def gui_export() -> None:
     habit_list = await views.get_or_create_habit_list()
     if not habit_list:
-        ui.notify("No habits to export", color="negative")
+        ui.notify("Нет привычек для экспорта", color="negative")
         return
     await export_page(habit_list)
 
@@ -181,7 +181,7 @@ def init_gui_routes(fastapi_app: FastAPI):
     def handle_exception(exception: Exception):
         if isinstance(exception, HTTPException):
             if exception.status_code == status.HTTP_429_TOO_MANY_REQUESTS:
-                ui.notify(f"An error occurred: {exception}", type="negative")
+                ui.notify(f"Произошла ошибка: {exception}", type="negative")
 
     @app.middleware("http")
     async def StaticFilesCacheMiddleware(request: Request, call_next):
@@ -205,6 +205,7 @@ def init_gui_routes(fastapi_app: FastAPI):
     ui.run_with(
         fastapi_app,
         title=const.PAGE_TITLE,
+        language="ru",
         storage_secret=settings.NICEGUI_STORAGE_SECRET,
         session_middleware_kwargs=session_middleware_kwargs,
         favicon="statics/images/favicon.svg",

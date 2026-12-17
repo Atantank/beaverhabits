@@ -48,11 +48,11 @@ def grid(columns, rows):
 
 def week_headers(days: list[datetime.date]):
     for day in days:
-        yield day.strftime("%a")
+        yield utils.WEEKDAY_ABBR_RU[day.weekday()]
     if settings.INDEX_SHOW_HABIT_STREAK:
-        yield "Stk"
+        yield "Серия"
     if settings.INDEX_SHOW_HABIT_COUNT:
-        yield "Sum"
+        yield "Итого"
 
 
 def day_headers(days: list[datetime.date]):
@@ -157,7 +157,7 @@ def index_page_ui(days: list[datetime.date], habits: HabitList):
             tag_filter_component(active_habits, refresh=habit_list_ui.refresh)
 
         if not active_habits:
-            ui.label("List is empty.").classes("mx-auto w-80")
+            ui.label("Список пуст.").classes("mx-auto w-80")
             return
         habit_list_ui(days, active_habits)
 

@@ -29,7 +29,7 @@ async def import_from_json(text: str) -> HabitList:
     """
     habit_list = DictHabitList(json.loads(text))
     if not habit_list.habits:
-        raise ValueError("No habits found")
+        raise ValueError("Не найдено ни одной привычки")
     return habit_list
 
 
@@ -72,7 +72,7 @@ def import_ui_page():
             elif e.file.name.endswith(".csv"):
                 other = await import_from_csv(text)
             else:
-                raise ValueError("Unsupported format")
+                raise ValueError("Неподдерживаемый формат")
 
             habit_list = await views.get_or_create_habit_list()
             habits = HabitListBuilder(habit_list).status(HabitStatus.ACTIVE).build()
@@ -86,15 +86,15 @@ def import_ui_page():
 
             with ui.dialog() as dialog, ui.card().classes("w-64"):
                 ui.label(
-                    "Are you sure? "
-                    + f"{len(added)} habits will be added and "
-                    + f"{len(merged)} habits will be merged.",
+                    "Вы уверены? "
+                    + f"Будет добавлено привычек: {len(added)}, "
+                    + f"объединено: {len(merged)}.",
                 )
                 with ui.row():
-                    ui.button("Yes", on_click=lambda: dialog.submit("Yes"))
-                    ui.button("No", on_click=lambda: dialog.submit("No"))
+                    ui.button("Да", on_click=lambda: dialog.submit(True))
+                    ui.button("Нет", on_click=lambda: dialog.submit(False))
             result = await dialog
-            if result != "Yes":
+            if not result:
                 return
 
             # 1. Merge habtis with same habit id
@@ -102,17 +102,19 @@ def import_ui_page():
             await habit_list.merge(other)
 
             ui.notify(
-                f"Imported {len(added) + len(merged)} habits",
+                f"Импортировано привычек: {len(added) + len(merged)}",
                 position="top",
                 color="positive",
             )
         except json.JSONDecodeError:
-            ui.notify("Import failed: Invalid JSON", color="negative", position="top")
+            ui.notify(
+                "Ошибка импорта: некорректный JSON", color="negative", position="top"
+            )
         except Exception as error:
             logger.exception("Import failed")
             ui.notify(str(error), color="negative", position="top")
 
-    with layout(title="Import"):
+    with layout(title="Импорт"):
         with ui.column().classes("gap-2"):
             # Upload: https://nicegui.io/documentation/upload
             upload = ui.upload(on_upload=handle_upload, max_files=1)
@@ -121,6 +123,6 @@ def import_ui_page():
 
             # Note
             with ui.row().classes("gap-1"):
-                ui.label("Restore your existing setup and continue")
+                ui.label("Восстановите существующие данные и продолжите")
                 with ui.link(target=const.HOME_PAGE, new_tab=True):
                     ui.icon(icons.HELP)

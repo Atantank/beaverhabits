@@ -25,16 +25,18 @@ def add_ui(habit_list: HabitList):
             with HabitNameInput(item, refresh=add_ui.refresh) as name:
                 name.classes("col-span-8 break-all")
                 name.props(
-                    'aria-label="Habit name" aria-description="press enter to save"'
+                    'aria-label="Название привычки" aria-description="нажмите Enter для сохранения"'
                 )
 
             star = HabitStarCheckbox(item, add_ui.refresh)
             star.classes("col-span-1")
-            star.props('aria-label="Star habit" aria-description="move to top of list"')
+            star.props(
+                'aria-label="Закрепить привычку" aria-description="переместить в начало списка"'
+            )
 
             delete = HabitDeleteButton(item, habit_list, add_ui.refresh)
             delete.classes("col-span-1")
-            delete.props('aria-label="Delete habit"')
+            delete.props('aria-label="Удалить привычку"')
 
 
 def add_page_ui(habit_list: HabitList):

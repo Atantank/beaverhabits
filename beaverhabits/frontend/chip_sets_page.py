@@ -28,18 +28,18 @@ async def chip_sets_page():
         with ui.column().classes("w-full max-w-[600px] px-4 gap-4"):
             # Header
             with ui.row().classes("w-full items-center justify-between"):
-                ui.label("Completion Status").classes("text-lg font-medium")
+                ui.label("Статусы выполнения").classes("text-lg font-medium")
 
             ui.separator().classes("opacity-30")
 
             # Section 1: Default status
             with ui.column().classes("w-full gap-1"):
-                ui.label("Default Status").classes("text-sm font-medium opacity-80")
+                ui.label("Статусы по умолчанию").classes("text-sm font-medium opacity-80")
                 ui.label(
-                    "Default status buttons shown in the note dialog (e.g. yes, no, skip)."
+                    "Кнопки статусов по умолчанию в окне заметки (например, да, нет, пропуск)."
                 ).classes("text-xs opacity-50")
                 chips_input = ui.input_chips(
-                    "e.g. yes, no, skip",
+                    "напр. да, нет, пропуск",
                     value=current_chips,
                     new_value_mode="add-unique",
                 ).classes("w-full")
@@ -48,12 +48,14 @@ async def chip_sets_page():
 
             # Section 2: Custom status
             with ui.column().classes("w-full gap-1"):
-                ui.label("Custom Status").classes("text-sm font-medium opacity-80")
+                ui.label("Пользовательские статусы").classes(
+                    "text-sm font-medium opacity-80"
+                )
                 ui.label(
-                    "Map a status to tags that are auto-appended to the note on click."
+                    "Привяжите статус к тегам, которые автоматически добавятся к заметке при нажатии."
                 ).classes("text-xs opacity-50")
                 mapping_input = ui.input_chips(
-                    "e.g. skip:#amber #skip",
+                    "напр. пропуск:#amber #пропуск",
                     value=_mapping_to_chips(current_mapping),
                     new_value_mode="add-unique",
                 ).classes("w-full")
@@ -61,6 +63,6 @@ async def chip_sets_page():
             async def save_chips():
                 mapping = _chips_to_mapping(mapping_input.value)
                 await views.update_default_chips(chips_input.value, mapping)
-                ui.notify("Saved", color="positive")
+                ui.notify("Сохранено", color="positive")
 
-            ui.button("Save", on_click=save_chips).props("flat dense")
+            ui.button("Сохранить", on_click=save_chips).props("flat dense")

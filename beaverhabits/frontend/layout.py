@@ -57,11 +57,13 @@ def custom_headers(
     # Get current page info
     path = page_path()
     is_demo_home = path == "/demo"
-    meta_title = title or ("Live Demo - Beaver Habit Tracker" if is_demo_home else const.PAGE_TITLE)
+    meta_title = title or (
+        "Демо — Beaver: трекер привычек" if is_demo_home else const.PAGE_TITLE
+    )
     meta_description = description or (
-        "Try the interactive Beaver Habit Tracker live demo in your browser—minimalist open-source, self-hosted & iOS habit tracker without goals, no sign-up required."
+        "Интерактивное демо Beaver Habit Tracker в браузере — минималистичный трекер привычек с открытым исходным кодом, для самостоятельного размещения и iOS, без целей и регистрации."
         if is_demo_home
-        else "A minimal habit tracking app without Goals. Track your daily habits with a simple, privacy-focused interface."
+        else "Минималистичный трекер привычек без целей. Отмечайте ежедневные привычки в простом интерфейсе, ориентированном на приватность."
     )
     meta_robots = robots or ("index, follow" if is_demo_home else "noindex, nofollow")
 
@@ -70,7 +72,7 @@ def custom_headers(
         f"""
         <!-- Basic Meta Tags -->
         <meta name="description" content="{meta_description}">
-        <meta name="keywords" content="habit tracker, habit tracking, self-hosted, productivity, daily habits, habit building, open source">
+        <meta name="keywords" content="трекер привычек, отслеживание привычек, самостоятельный хостинг, продуктивность, ежедневные привычки, формирование привычек, открытый исходный код">
         <meta name="robots" content="{meta_robots}">
         """
     )
@@ -82,7 +84,7 @@ def custom_headers(
     ui.add_head_html(
         """
         <meta name="google" content="notranslate">
-        <script>document.documentElement.lang = "en"; document.documentElement.setAttribute("translate", "no");</script>
+        <script>document.documentElement.lang = "ru"; document.documentElement.setAttribute("translate", "no");</script>
         """
     )
 
@@ -134,30 +136,30 @@ def menu_component():
         add_menu()
         separator()
 
-        with menu_icon_item("Tools", auto_close=False).classes("pr-1"):
+        with menu_icon_item("Инструменты", auto_close=False).classes("pr-1"):
             with ui.item_section().props("side").classes("pl-[1px]"):
                 ui.icon(icons.CHEVRON_RIGHT)
             with ui.menu().props('anchor="top end" self="top start" auto-close'):
                 # Stats for all habtis
-                menu_icon_item("Reorder", lambda: redirect("order"))
+                menu_icon_item("Порядок", lambda: redirect("order"))
                 separator()
 
                 # Export & import
-                menu_icon_item("Export", lambda: redirect("export"))
+                menu_icon_item("Экспорт", lambda: redirect("export"))
                 separator()
-                imp = menu_icon_item("Import", lambda: redirect("import"))
+                imp = menu_icon_item("Импорт", lambda: redirect("import"))
                 if is_page_demo():
                     imp.classes("disabled")
                 separator()
 
                 # Stats for all habtis
-                menu_icon_item("Stats", lambda: redirect("stats"))
+                menu_icon_item("Статистика", lambda: redirect("stats"))
                 separator()
 
         separator()
 
         # About page
-        menu_icon_item("Help", show_help_dialog)
+        menu_icon_item("Справка", show_help_dialog)
 
 
 @contextmanager
@@ -182,13 +184,15 @@ def layout(
 
             if habit:
                 edit_dialog = habit_edit_dialog(habit)
-                edit_btn = menu_icon_button("sym_r_pen_size_3", tooltip="Edit habit")
+                edit_btn = menu_icon_button(
+                    "sym_r_pen_size_3", tooltip="Редактировать привычку"
+                )
                 edit_btn.on_click(edit_dialog.open)
             elif habit_list and "add" in page_path():
-                with menu_icon_button("sym_o_swap_vert", tooltip="Sort"):
+                with menu_icon_button("sym_o_swap_vert", tooltip="Сортировка"):
                     sort_menu(habit_list)
             elif "stats" in page_path() and page_ui:
-                with menu_icon_button("sym_o_expand_content", tooltip="Date"):
+                with menu_icon_button("sym_o_expand_content", tooltip="Дата"):
                     stats_date_pick_menu()
 
             with menu_icon_button("sym_o_menu"):

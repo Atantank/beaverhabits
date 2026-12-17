@@ -45,5 +45,5 @@ def test_layout_has_no_external_author_resources():
 def test_layout_declares_language_and_disables_translation():
     src = inspect.getsource(layout.custom_headers)
     assert '<meta name="google" content="notranslate">' in src
-    assert 'document.documentElement.lang = "en"' in src
+    assert 'document.documentElement.lang = "ru"' in src
     assert 'document.documentElement.setAttribute("translate", "no")' in src

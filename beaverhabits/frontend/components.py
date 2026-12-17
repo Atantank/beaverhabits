@@ -86,7 +86,7 @@ def separator():
 def menu_header(title: str, target: str):
     page_title = link(title, target=target)
     page_title.classes("text-2xl")
-    page_title.props('role="heading" aria-level="1" aria-label="Go to home page"')
+    page_title.props('role="heading" aria-level="1" aria-label="На главную страницу"')
     return page_title
 
 
@@ -102,7 +102,7 @@ def menu_icon_button(
             button.props(f'aria-label="{tooltip}"')
         else:
             # Accessibility
-            button.props('aria-haspopup="true" aria-label="menu"')
+            button.props('aria-haspopup="true" aria-label="меню"')
 
     return button
 
@@ -137,7 +137,7 @@ async def habit_tick_dialog(habit: Habit, day: datetime.date):
         start = min(habit.ticked_days, default=day)
         label = utils.format_date_difference(start, day)
     else:
-        label = f"{(today - day).days} days ago"
+        label = f"{utils.format_days_ru((today - day).days)} назад"
 
     with ui.dialog() as dialog, ui.card().props("flat") as card:
         dialog.props('backdrop-filter="blur(4px)"')
@@ -145,10 +145,10 @@ async def habit_tick_dialog(habit: Habit, day: datetime.date):
 
         with ui.column().classes("gap-0 w-full"):
             t = Textarea(
-                label=f"Note ({label})" if label else "Note",
+                label=f"Заметка ({label})" if label else "Заметка",
                 value=record.text if record else "",
                 validation={
-                    "Too long!": lambda value: len(value)
+                    "Слишком длинный текст!": lambda value: len(value)
                     < settings.DAILY_NOTE_MAX_LENGTH
                 },
             )
@@ -201,7 +201,7 @@ async def note_tick(
         return
 
     chip, text = result
-    yes = False if chip.strip().lower() == "no" else True
+    yes = False if chip.strip().lower() in ("no", "нет") else True
     note = text
 
     # Apply default chips mapping (e.g. "skip" -> "#amber #skip")
@@ -213,7 +213,7 @@ async def note_tick(
             tag_clean = tag.lstrip("#").strip()
             if tag_clean:
                 note = note_append_tag(note, tag_clean)
-    elif chip.strip().lower() not in ("yes", "no"):
+    elif chip.strip().lower() not in ("yes", "no", "да", "нет"):
         note = note_append_tag(text, chip)
 
     record = await habit.tick(day, yes, note)
@@ -332,11 +332,11 @@ class HabitCheckBox(ui.checkbox):
         # Accessibility
         days = (self.today - self.day).days
         if days == 0:
-            self.props('aria-label="Today"')
+            self.props('aria-label="Сегодня"')
         elif days == 1:
-            self.props('aria-label="Yesterday"')
+            self.props('aria-label="Вчера"')
         else:
-            self.props(f'aria-label="{days} days ago"')
+            self.props(f'aria-label="{utils.format_days_ru(days)} назад"')
 
         # icons, e.g. sym_o_notes
         checked, unchecked = "sym_o_check", "sym_o_close"
@@ -423,9 +423,9 @@ class HabitNameInput(ui.input):
     def _validate(self, value: str) -> Optional[str]:
         name, _ = self.decode_name(value or "")
         if not name.strip():
-            return "Name is required"
+            return "Введите название"
         if len(value) > 50:
-            return "Too long"
+            return "Слишком длинно"
 
     @staticmethod
     def decode_name(name: str) -> tuple[str, list[str]]:
@@ -482,10 +482,10 @@ class HabitDeleteButton(ui.button):
 
         # Double confirm dialog to delete habit
         with ui.dialog() as dialog, ui.card():
-            ui.label(f"Are you sure to delete habit: {habit.name}?")
+            ui.label(f"Вы уверены, что хотите удалить привычку: {habit.name}?")
             with ui.row():
-                ui.button("Yes", on_click=lambda: dialog.submit(True))
-                ui.button("No", on_click=lambda: dialog.submit(False))
+                ui.button("Да", on_click=lambda: dialog.submit(True))
+                ui.button("Нет", on_click=lambda: dialog.submit(False))
         self.dialog = dialog
 
     async def _async_task(self):
@@ -504,7 +504,7 @@ class HabitDeleteButton(ui.button):
 
 class HabitAddButton(ui.input):
     def __init__(self, habit_list: HabitList, refresh: Callable) -> None:
-        super().__init__("New item")
+        super().__init__("Новая привычка")
         self.habit_list = habit_list
         self.refresh = refresh
         self.on("keydown.enter", self._async_task)
@@ -593,7 +593,7 @@ class CalendarHeatmap:
     ):
         data = cls.generate_calendar_days(today, weeks, firstweekday)
         headers = cls.generate_calendar_headers(data[0])
-        week_day_abbr = [calendar.day_abbr[(firstweekday + i) % 7] for i in range(7)]
+        week_day_abbr = [utils.WEEKDAY_ABBR_RU[(firstweekday + i) % 7] for i in range(7)]
 
         return cls(today, headers, data, week_day_abbr)
 
@@ -607,7 +607,7 @@ class CalendarHeatmap:
         for day in days:
             cur_month, cur_year = day.month, day.year
             if cur_month != month:
-                result.append(calendar.month_abbr[cur_month])
+                result.append(utils.MONTH_ABBR_RU[cur_month - 1])
                 month = cur_month
                 continue
             if cur_year != year:
@@ -788,7 +788,7 @@ def habit_history(today: datetime.date, habit: Habit, total_months: int = 13):
     months, data = [], []
     for i in range(total_months, 0, -1):
         offset_date = today - relativedelta(months=i)
-        months.append(offset_date.strftime("%b"))
+        months.append(utils.MONTH_ABBR_RU[offset_date.month - 1])
 
         count = sum(
             1
@@ -877,7 +877,7 @@ class IndexStreakBadge(HabitStreakBadge, IndexBadge):
         ticked_days = habit.ticked_days
         self.props(
             f' tabindex="0" '
-            f'aria-label="total completion: {len(ticked_days)};'
+            f'aria-label="всего выполнено: {len(ticked_days)};'
             f'{index_total_badge_alternative_text(today, habit)}"'
         )
 
@@ -890,7 +890,7 @@ class IndexTotalBadge(HabitTotalBadge, IndexBadge):
         ticked_days = habit.ticked_days
         self.props(
             f' tabindex="0" '
-            f'aria-label="total completion: {len(ticked_days)};'
+            f'aria-label="всего выполнено: {len(ticked_days)};'
             f'{index_total_badge_alternative_text(today, habit)}"'
         )
 
@@ -927,14 +927,16 @@ def habit_notes(habit: Habit, limit: int = 10):
             # text = record.text.replace(" ", "&nbsp;")
             color = "primary" if record.done else "grey-8"
             with ui.timeline_entry(
-                subtitle=record.day.strftime("%B %d, %Y"),
+                subtitle=utils.format_date_ru(record.day),
                 color=color,
             ) as entry:
                 with ui.column().classes("gap-0"):
                     try:
                         ui.html(text, sanitize=False)
                     except Exception as e:
-                        ui.label(f"Error rendering note: {e}").classes("text-red-500")
+                        ui.label(f"Ошибка отображения заметки: {e}").classes(
+                            "text-red-500"
+                        )
 
                 # https://github.com/zauberzeug/nicegui/wiki/FAQs#why-do-all-my-elements-have-the-same-value
                 entry.on("dblclick", lambda _, d=record.day: on_dblclick(habit, d))
@@ -1056,7 +1058,7 @@ def tag_filter_component(active_habits: list[Habit], refresh: Callable):
     with ui.row().classes("gap-0.5 justify-right w-80 hidden") as row:
         for tag_name in all_tags:
             TagChip(tag_name, refresh=refresh)
-        TagChip("Others", refresh=refresh)
+        TagChip("Другие", refresh=refresh)
 
         row.classes("tag-filter")
         ui.run_javascript(
@@ -1104,7 +1106,7 @@ def filter_habits_with_tags(active_habits: list[Habit]) -> list[Habit]:
     # filter habits by selected tags
     filtered_habits = []
     for habit in active_habits:
-        if not habit.tags and "Others" in selected_tags:
+        if not habit.tags and "Другие" in selected_tags:
             filtered_habits.append(habit)
             continue
 
@@ -1172,24 +1174,24 @@ def habit_backup_dialog(habit_list: HabitList) -> ui.dialog:
             telegram_chat_id=chat_id_input.value,
             telegram_bot_token=bot_token_input.value,
         )
-        ui.notify("Backup saved", color="positive")
+        ui.notify("Бэкап сохранён", color="positive")
 
     async def test_backup():
         bot_token = bot_token_input.value
         if not bot_token:
-            ui.notify("Telegram Bot Token is empty", color="negative")
+            ui.notify("Токен Telegram-бота не заполнен", color="negative")
             return
         telegram_id = chat_id_input.value
         if not telegram_id:
-            ui.notify("Telegram ID is empty", color="negative")
+            ui.notify("ID чата Telegram не заполнен", color="negative")
             return
 
         try:
             backup_to_telegram(bot_token, telegram_id, habit_list)
-            ui.notify("Backup test success", color="positive")
+            ui.notify("Проверка бэкапа прошла успешно", color="positive")
         except Exception:
             logger.exception("Failed to send backup")
-            ui.notify(f"Invalid Telegram ID: {telegram_id}", color="negative")
+            ui.notify(f"Неверный ID чата Telegram: {telegram_id}", color="negative")
 
     with ui.dialog() as dialog, ui.card().props("flat") as card:
         dialog.props('backdrop-filter="blur(4px)"')
@@ -1200,12 +1202,12 @@ def habit_backup_dialog(habit_list: HabitList) -> ui.dialog:
                 habit_list.backup.telegram_bot_token or "",
                 habit_list.backup.telegram_chat_id or "",
             )
-            bot_token_input = backup_input("Telegram Bot Token", token)
-            chat_id_input = backup_input("Telegram Chat ID", chat_id)
+            bot_token_input = backup_input("Токен Telegram-бота", token)
+            chat_id_input = backup_input("ID чата Telegram", chat_id)
 
             with ui.row():
-                ui.button("Save").on_click(set_backup)
-                ui.button("Test").on_click(test_backup)
+                ui.button("Сохранить").on_click(set_backup)
+                ui.button("Проверить").on_click(test_backup)
 
     return dialog
 
@@ -1225,23 +1227,23 @@ def habit_edit_dialog(habit: Habit) -> ui.dialog:
         t_count = target_count.value
 
         if period_type.value not in PERIOD_TYPES:
-            ui.notify("Invalid period type", color="negative")
+            ui.notify("Неверный тип периода", color="negative")
             return False
         p_type: PERIOD_TYPE = period_type.value
 
         # Check value is digit
         if not p_count.isdigit() or not t_count.isdigit():
-            ui.notify("Invalid interval", color="negative")
+            ui.notify("Неверный интервал", color="negative")
             return False
         p_count, t_count = int(p_count), int(t_count)
         if p_count <= 0 or t_count <= 0:
-            ui.notify("Invalid period count", color="negative")
+            ui.notify("Неверное количество периодов", color="negative")
             return False
 
         # Check value is in range
         max_times = {D: 1, W: 7, M: 31, Y: 366}
         if t_count > max_times.get(p_type, 1) * p_count:
-            ui.notify("Invalid interval", color="negative")
+            ui.notify("Неверный интервал", color="negative")
             return False
 
         habit.period = HabitFrequency(p_type, p_count, t_count)
@@ -1279,16 +1281,16 @@ def habit_edit_dialog(habit: Habit) -> ui.dialog:
         card.classes("w-5/6 max-w-96")
 
         with ui.column().classes("w-full"):
-            habit_name_input = HabitNameInput(habit, label="Name")
+            habit_name_input = HabitNameInput(habit, label="Название")
             habit_name_input.classes("w-full")
 
             # Habit Frequency
             with ui.row().classes("items-center"):
-                target_count = number_input(p.target_count, label="Times")
+                target_count = number_input(p.target_count, label="Раз")
 
                 ui.label("/").classes("dark:text-gray-300")
 
-                period_count = number_input(value=p.period_count, label="Every")
+                period_count = number_input(value=p.period_count, label="За")
                 period_type = ui.select(
                     PERIOD_TYPES_FOR_HUMAN, value=p.period_type, label=" "
                 ).props("dense")
@@ -1297,19 +1299,21 @@ def habit_edit_dialog(habit: Habit) -> ui.dialog:
             with ui.row().classes("items-center w-full no-wrap"):
                 chips_value = habit.chips or views.get_default_chips()
                 chips = ui.input_chips(
-                    "Completion Status",
+                    "Статусы выполнения",
                     value=chips_value,
                     new_value_mode="add-unique",
                 ).classes("flex-grow")
                 ui.icon("help_outline", size="xs").classes(
                     "cursor-pointer opacity-30 hover:opacity-80"
-                ).style("margin-top: 20px").tooltip("Edit default completion status").on(
+                ).style("margin-top: 20px").tooltip(
+                    "Редактировать статусы выполнения по умолчанию"
+                ).on(
                     "click", lambda: redirect("completion-status")
                 )
 
             with ui.row():
-                ui.button("Save", on_click=save).props("flat dense")
-                ui.button("Reset", on_click=reset).props("flat dense")
+                ui.button("Сохранить", on_click=save).props("flat dense")
+                ui.button("Сбросить", on_click=reset).props("flat dense")
 
     return dialog
 
@@ -1342,13 +1346,13 @@ def habit_name_menu(
     with link(habit.name, target=target_page) as name:
         with ui.menu() as menu:
             menu.props("auto-close no-parent-event transition-duration=0")
-            menu_icon_item("Edit", edit_habit)
+            menu_icon_item("Редактировать", edit_habit)
             separator()
-            menu_icon_item("Duplicate", copy_habit)
+            menu_icon_item("Дублировать", copy_habit)
             separator()
-            menu_icon_item("Reorder", lambda: redirect("order"))
+            menu_icon_item("Порядок", lambda: redirect("order"))
             separator()
-            menu_icon_item("Archive", remove_habit)
+            menu_icon_item("В архив", remove_habit)
 
     # presss and hold
     name.props(f'data-long-press-delay="{PRESS_DELAY}"')
