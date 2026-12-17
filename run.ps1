@@ -1,4 +1,4 @@
-# Quick launch of Beaver Habit Tracker (single-user local mode, no login).
+# Quick launch of Beaver Habit Tracker (single-user, no login).
 # Usage:
 #   .\run.ps1          -> start on http://127.0.0.1:9001 (LAN: http://<your-ip>:9001)
 #   .\run.ps1 dev      -> with auto-reload on code changes
@@ -24,9 +24,6 @@ if ($Mode -eq "stop") {
 
 # Ensure data dir exists
 New-Item -ItemType Directory -Force -Path ".user" | Out-Null
-
-# Single-user local mode: no login, data persists in .user/habits.db.
-$env:LOCAL_MODE = "true"
 
 $args = @("run", "uvicorn", "beaverhabits.main:app", "--host", "0.0.0.0", "--port", "$Port")
 if ($Mode -eq "dev") { $args += "--reload" }

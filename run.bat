@@ -1,7 +1,7 @@
 @echo off
 setlocal
 
-rem Quick launch of Beaver Habit Tracker (local dev server, no login).
+rem Quick launch of Beaver Habit Tracker (single-user dev server, no login).
 rem Usage:
 rem   run.bat          -> start server on http://127.0.0.1:9001 and open browser
 rem   run.bat dev      -> same, with auto-reload on code changes
@@ -21,9 +21,6 @@ if /i "%~1"=="dev" set "RELOAD=--reload"
 
 rem Create local data dir if missing
 if not exist ".user" mkdir ".user"
-
-rem Single-user local mode: no login, data persists in .user\habits.db
-set "LOCAL_MODE=true"
 
 echo Starting Beaver Habit Tracker on http://127.0.0.1:%PORT% ...
 echo LAN access: http://YOUR-IP:%PORT% (find it with ipconfig)

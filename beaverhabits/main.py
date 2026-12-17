@@ -48,8 +48,8 @@ if settings.SENTRY_DSN:
     from sentry_sdk.integrations.loguru import LoguruIntegration
     from sentry_sdk.integrations.starlette import StarletteIntegration
 
-    # Auto-enabled integrations (anthropic, aiohttp, httpx, sqlalchemy, ...)
-    # cost ~25 MB RSS per worker; enable only the ones we rely on.
+    # Auto-enabled integrations cost ~25 MB RSS per worker;
+    # keep only the ones we rely on.
     sentry_sdk.init(
         settings.SENTRY_DSN,
         send_default_pii=True,

@@ -26,36 +26,19 @@ class Settings(BaseSettings):
 
     # Observability
     SENTRY_DSN: str = ""
-    ADMIN_EMAIL: str = ""
     UMAMI_ANALYTICS_ID: str = ""
     UMAMI_SCRIPT_URL: str = "https://cloud.umami.is/script.js"
-
-    # Email
-    SMTP_EMAIL_USERNAME: str = ""
-    SMTP_EMAIL_PASSWORD: str = ""
 
     # NiceGUI
     NICEGUI_STORAGE_SECRET: str = "dev"
     NICEGUI_SESSION_MAX_AGE_SECONDS: int = 365 * 24 * 60 * 60  # 365 days
-    NICEGUI_SESSION_REFRESH_INTERVAL_SECONDS: int = 24 * 60 * 60  # 1 day
     NICEGUI_SESSION_HTTPS_ONLY: bool = False
-    GUI_MOUNT_PATH: str = "/gui"
-    DEMO_MOUNT_PATH: str = "/demo"
     DARK_MODE: bool | None = None
 
-    MAX_USER_COUNT: int = -1
-    JWT_SECRET: str = "SECRET"
-    JWT_LIFETIME_SECONDS: int = 0
-
-    # Auth
-    TRUSTED_EMAIL_HEADER: str = ""
-    TRUSTED_LOCAL_EMAIL: str = ""
+    # Starter habits for a fresh install
     LOCAL_START_HABITS: list[str] = list(DEFAULT_START_HABITS)
-    RESET_PASSWORD_TOKEN_SECRET: str = ""
-    RESET_PASSWORD_TOKEN_LIFETIME_SECONDS: int = 60 * 60  # 1 hour
-    REQUIRE_ADMIN_FOR_REGISTRATION: bool = False  # Require admin auth to register users
 
-    # Timezone: if set, overrides the browser-detected timezone for all users.
+    # Timezone: if set, overrides the browser-detected timezone.
     # Use standard IANA timezone names, e.g. "America/New_York", "Europe/London", "Asia/Tokyo".
     # When not set, timezone is detected from the user's browser.
     TIME_ZONE: str = ""
@@ -82,15 +65,6 @@ class Settings(BaseSettings):
     # Backup inverval(in seconds), default is oneday
     ENABLE_DAILY_BACKUP: bool = False
     DAILY_BACKUP_INTERVAL: int = 60 * 60 * 24
-
-    # Get your Google Client ID from the Google Cloud Console.
-    # See https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid#get_your_google_api_client_id.
-    # For local development, you should add http://localhost:8080 to the authorized JavaScript origins.
-    # In production, you should add the domain of your website to the authorized JavaScript origins.
-    # Make sure you include <origin>/google/auth in "Authorized redirect URIs".
-    GOOGLE_ONE_TAP_CLIENT_ID: str = ""
-    GOOGLE_ONE_TAP_ENABLED: bool = False
-    GOOGLE_ONE_TAP_CALLBACK_URL: str = ""
 
     def is_dev(self):
         return self.ENV == "dev"
