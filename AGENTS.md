@@ -6,7 +6,9 @@
 ## Что это за проект
 
 - Форк [daya0576/beaverhabits](https://github.com/daya0576/beaverhabits), личное использование.
-- Стек: Python 3.14 + FastAPI + NiceGUI + SQLAlchemy + `uv` (менеджер зависимостей).
+- Стек: Python 3.14 + FastAPI + NiceGUI + `uv` (менеджер зависимостей).
+- Однопользовательское приложение без авторизации, аккаунтов, профилей и биллинга.
+- Данные хранятся в JSON-файлах в `.user/` (папка ignored): `habits.json`, `configs.json`, `images/`.
 - `origin` = личный форк (`github.com/Atantank/beaverhabits`). История переписана под личное использование: один корневой коммит-снимок + свои коммиты, ветки/теги апстрима удалены, remote `upstream` не подключён.
 - Лицензия BSD-3-Clause: **`LICENSE` и копирайт автора не трогать** (требование лицензии).
 
@@ -16,26 +18,23 @@
 # зависимости (Python 3.14, .venv уже есть)
 uv sync --group dev
 
-# запуск сервера (обычный режим, с логином)
+# запуск сервера (однопользовательский режим, без логина)
 uv run uvicorn beaverhabits.main:app --host 127.0.0.1 --port 9001
 
-# локальный однопользовательский режим без логина + доступ по LAN
-$env:LOCAL_MODE = "true"
+# доступ по локальной сети (без пароля — только для доверенной сети)
 uv run uvicorn beaverhabits.main:app --host 0.0.0.0 --port 9001
 
 # тесты — критерий готовности любой правки
-$env:DATABASE_URL = "sqlite+aiosqlite:///:memory:"
-$env:HABITS_STORAGE = "USER_DISK"
 uv run --group dev pytest -q
 ```
 
 Проверка после запуска: `GET /health` → 200, `GET /`, `/gui`, `/demo` → 200.
-Проще всего запускать через `run.bat` / `run.ps1` (включают локальный режим и `0.0.0.0`).
+Проще всего запускать через `run.bat` / `run.ps1` (создают `.user` и слушают `0.0.0.0`).
 
 ## Где что лежит
 
-- `beaverhabits/` — приложение: `main.py` (FastAPI-приложение), `configs.py` (все настройки через env), `routes/`, `frontend/`, `storage/`, `plan/`.
-- `tests/` — pytest (72 теста, `pytest.ini` → asyncio auto).
+- `beaverhabits/` — приложение: `main.py` (FastAPI-приложение), `configs.py` (все настройки через env), `routes/`, `frontend/`, `storage/` (JSON-хранилище `local.py`, картинки `images.py`, демо-сессия `session_memory.py`), `core/`, `views.py`.
+- `tests/` — pytest (`pytest.ini` → asyncio auto).
 - `statics/` — статика UI (`libs/`, `pwa/`, `images/`).
 - `docker/`, `start.sh` — инфраструктура запуска; деплой в личном форке не используется.
 - `README.md` — краткое описание и запуск.
@@ -71,11 +70,10 @@ uv run --group dev pytest -q
 - **Точечные правки** (`apply_patch`/`edit`), а не перезапись файла целиком.
 - **LF-переводы строк**: в репозитории LF; при массовых правках убедись, что не притащил CRLF (`core.autocrlf=true` на Windows).
 - **Поведение проекта, выясненное на практике** (не переоткрывать заново):
-  - `TRUSTED_LOCAL_EMAIL` должен быть валидным email с точкой (например `local@example.com`); `local@localhost` даёт 500.
-  - `ENABLE_PLAN=true` тянет `paddle_billing` из группы `fly` и без неё падает на импорте; по умолчанию `ENABLE_PLAN=False`.
-  - Страницы `/privacy`, `/terms`, `/pricing` существуют только при `ENABLE_PLAN=true`.
-  - `HABITS_STORAGE=USER_DISK` пишет данные в `.user/` (ignored); для тестов используется in-memory DB.
-  - Локальный режим (`LOCAL_MODE=true`): один постоянный пользователь `local@example.com` (`LOCAL_USER_EMAIL`), `/login` и `/register` редиректят на главную, auth-API не регистрируется, меню без Logout. Стартовые привычки `LOCAL_START_HABITS` (по умолчанию `гимнастика`, `нарзан`). В тестах `LOCAL_MODE=False` (обычные auth-тесты должны работать). Данные в `.user/habits.db`.
+  - Авторизации нет: `/login`, `/register`, `/privacy`, `/terms`, `/pricing` отдают 404; API `/api/v1/*` и WebSocket `/api/v1/sync/ws` открыты без токена.
+  - Данные лежат в `.user/habits.json`, `.user/configs.json`, `.user/images/`; запись атомарная (`.tmp` + `os.replace`). Стартовые привычки задаёт `LOCAL_START_HABITS` (по умолчанию `гимнастика`, `нарзан`).
+  - В тестах хранилище изолируется через `monkeypatch.setattr(views, "local_storage", LocalStorage(tmp_path))`; реальная папка `.user/` не затрагивается.
+  - Настройки приложения читаются из `configs.py` (env-флаги тема, колонки, теги, бэкап и т.д.); отдельного пользователя/профиля нет.
 
 ### Папка проекта
 
