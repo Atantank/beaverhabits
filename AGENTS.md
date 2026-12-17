@@ -7,7 +7,7 @@
 
 - Форк [daya0576/beaverhabits](https://github.com/daya0576/beaverhabits), личное использование.
 - Стек: Python 3.14 + FastAPI + NiceGUI + SQLAlchemy + `uv` (менеджер зависимостей).
-- `origin` = форк (`github.com/Atantank/beaverhabits`), `upstream` = оригинал.
+- `origin` = личный форк (`github.com/Atantank/beaverhabits`). История переписана под личное использование: один корневой коммит-снимок + свои коммиты, ветки/теги апстрима удалены, remote `upstream` не подключён.
 - Лицензия BSD-3-Clause: **`LICENSE` и копирайт автора не трогать** (требование лицензии).
 
 ## Быстрый старт
@@ -61,12 +61,7 @@ uv run --group dev pytest -q
 
 ### Синхронизация с оригиналом
 
-```powershell
-git fetch upstream
-git merge upstream/main   # в отдельной ветке/сессии, конфликты — аккуратно
-```
-
-Форк сильно расходится с оригиналом (удалены файлы автора, поменяны тексты) — при мердже не возвращай удалённое и не восстанавливай внешние ссылки автора без спроса.
+История апстрима в форке удалена, мердж из оригинала не поддерживается. Для сравнения с оригиналом — [daya0576/beaverhabits](https://github.com/daya0576/beaverhabits) на GitHub; при необходимости можно временно добавить remote `git remote add upstream https://github.com/daya0576/beaverhabits.git` (без мерджа истории).
 
 ### Инженерные правила
 
