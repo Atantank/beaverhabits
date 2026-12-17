@@ -75,6 +75,17 @@ def custom_headers(
         """
     )
 
+    # Declare the page language and opt out of automatic translation.
+    # NiceGUI's page template has no <html lang>, so Chrome guesses the language
+    # from visible text; the sparse stats page (calendar abbreviations, numbers,
+    # Cyrillic habit names) is misdetected (e.g. as Haitian Creole).
+    ui.add_head_html(
+        """
+        <meta name="google" content="notranslate">
+        <script>document.documentElement.lang = "en"; document.documentElement.setAttribute("translate", "no");</script>
+        """
+    )
+
     # Long-press event
     ui.add_head_html('<script src="/statics/libs/long-press-event.min.js"></script>')
 

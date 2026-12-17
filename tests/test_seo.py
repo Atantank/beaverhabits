@@ -40,3 +40,10 @@ def test_layout_has_no_external_author_resources():
     help_src = inspect.getsource(layout.show_help_dialog)
     assert "https://github.com/daya0576/beaverhabits" in help_src
     assert "beaverhabits.com" not in help_src
+
+
+def test_layout_declares_language_and_disables_translation():
+    src = inspect.getsource(layout.custom_headers)
+    assert '<meta name="google" content="notranslate">' in src
+    assert 'document.documentElement.lang = "en"' in src
+    assert 'document.documentElement.setAttribute("translate", "no")' in src
