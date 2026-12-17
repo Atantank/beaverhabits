@@ -1,0 +1,24 @@
+name: beaverhabits
+
+services:
+  beaverhabits:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    image: beaverhabits:local
+    container_name: beaverhabits
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 15s
+    ports:
+      - "${BIND_IP:-127.0.0.1}:${HOST_PORT:-9001}:8080"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      NICEGUI_STORAGE_SECRET: ${NICEGUI_STORAGE_SECRET:?Set NICEGUI_STORAGE_SECRET in .env (copy .env.example to .env)}
+    volumes:
+      - data:/app/.user
+
+volumes:
+  data:
