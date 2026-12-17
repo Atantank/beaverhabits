@@ -16,7 +16,7 @@ def page_path() -> str:
 
 def is_page_demo() -> bool:
     path = context.client.page.path
-    return path.startswith(DEMO_ROOT_PATH) or "pricing" in path
+    return path.startswith(DEMO_ROOT_PATH)
 
 
 def get_root_path() -> str:

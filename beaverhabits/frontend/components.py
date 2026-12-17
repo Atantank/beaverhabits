@@ -21,7 +21,6 @@ from beaverhabits.frontend import icons
 from beaverhabits.frontend.javascript import force_checkbox_blur
 from beaverhabits.frontend.textarea import Textarea
 from beaverhabits.logger import logger
-from beaverhabits.plan import plan
 from beaverhabits.storage.dict import DAY_MASK, MONTH_MASK
 from beaverhabits.storage.meta import get_root_path
 from beaverhabits.storage.storage import (
@@ -407,7 +406,6 @@ class HabitNameInput(ui.input):
             return
         await self._save(self.value)
 
-    @plan.pro_required("Update pro to edit habit name and tags")
     async def _save(self, value: str):
         name, tags = self.decode_name(value)
 
@@ -513,10 +511,6 @@ class HabitAddButton(ui.input):
         self.props("dense")
 
     async def _async_task(self):
-        # Check premium plan
-        if await plan.habit_limit_reached(self.habit_list):
-            return
-
         name, tags = HabitNameInput.decode_name(self.value)
         await self.habit_list.add(name, tags)
         logger.info(f"Added new habit: {name} {tags}")
@@ -1173,7 +1167,6 @@ def backup_input(label: str, value: str):
 
 
 def habit_backup_dialog(habit_list: HabitList) -> ui.dialog:
-    @plan.pro_required("Pro plan required to use backup feature")
     def set_backup():
         habit_list.backup = Backup(
             telegram_chat_id=chat_id_input.value,

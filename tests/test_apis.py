@@ -81,8 +81,16 @@ def test_auth_endpoints_are_removed(client: TestClient):
         assert response.status_code in {404, 405}, f"{method} {path}"
 
 
-def test_login_pages_are_removed(client: TestClient):
-    for path in ("/login", "/register", "/reset-password", "/gui/tokens"):
+def test_removed_pages(client: TestClient):
+    for path in (
+        "/login",
+        "/register",
+        "/reset-password",
+        "/gui/tokens",
+        "/privacy",
+        "/terms",
+        "/pricing",
+    ):
         assert client.get(path).status_code == 404, path
 
 

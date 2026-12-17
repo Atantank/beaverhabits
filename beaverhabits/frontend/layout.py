@@ -17,7 +17,6 @@ from beaverhabits.frontend.components import (
 )
 from beaverhabits.frontend.javascript import PREVENT_CONTEXT_MENU
 from beaverhabits.frontend.menu import add_menu, sort_menu, stats_date_pick_menu
-from beaverhabits.plan import plan
 from beaverhabits.storage.meta import (
     get_root_path,
     is_page_demo,

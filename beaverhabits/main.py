@@ -38,11 +38,6 @@ app = FastAPI(lifespan=lifespan)
 # routes
 init_metrics_routes(app)
 init_api_routes(app)
-if settings.ENABLE_PLAN:
-    from beaverhabits.routes.astro import init_astro_routes
-
-    init_astro_routes(app)
-
 init_gui_routes(app)
 
 
@@ -67,7 +62,7 @@ if settings.SENTRY_DSN:
     )
 
 
-PUBLIC_HEAD_PATHS = {"/demo", "/privacy", "/terms"}
+PUBLIC_HEAD_PATHS = {"/demo"}
 NOINDEX_API_DOC_PATHS = {"/docs", "/redoc", "/openapi.json"}
 
 
